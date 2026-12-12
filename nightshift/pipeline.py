@@ -162,6 +162,8 @@ def _checkpoint(project, st, step, on_event, packet, name=None, even_in_yolo=Fal
 # ---- steps -------------------------------------------------------------------------------
 def step_sheets(project, st, on_event):
     """Character sheets before anything else. Stops for the director (and in yolo mode too while sheets.approve is on)."""
+    if news(project):
+        return []                                      # news: the anchors' sheets come with the script
     from . import sheets as SH
     k = SH.cfg(project)
     from . import director as D
@@ -202,6 +204,8 @@ def step_sheets(project, st, on_event):
 
 
 def step_song(project, st, on_event):
+    if news(project):
+        return []                                      # news: LTX speaks the lines; there is no song
     from . import director as D
     from . import lyrics, song
     try:
@@ -314,6 +318,8 @@ def _vocal_stem(project, on_event):
 
 
 def step_analyze(project, st, on_event):
+    if news(project):
+        return []
     from . import lyrics
     if os.path.exists(project.path("song", "lines.json")) and os.path.exists(project.path("song", "beatmap.json")):
         return []
@@ -328,6 +334,12 @@ def step_analyze(project, st, on_event):
 
 
 def step_timeline(project, st, on_event):
+    if news(project):
+        from . import news as N
+        if os.path.exists(project.path("shots_resolved.json")) and os.path.getmtime(project.path("shots_resolved.json")) >= os.path.getmtime(project.path("shots.json")):
+            return []
+        on_event(N.resolve(project))
+        return []
     from . import timeline
     if os.path.exists(project.path("shots_resolved.json")) and os.path.getmtime(project.path("shots_resolved.json")) >= os.path.getmtime(project.path("shots.json")):
         return []
@@ -354,6 +366,8 @@ def step_stills(project, st, on_event):
 
 
 def step_sheetedits(project, st, on_event):
+    if news(project):
+        return []                                      # news: the set pictures are the first frames
     from . import score
     b = B.Builder(project)
     todo = [s for s in b.shots if s.get("chars") and s.get("still") == "edit" and s["mode"] in B.STILL_MODES and not s.get("dropped")
@@ -539,6 +553,8 @@ def step_overlay(project, st, on_event):
     from . import overlay as O
     if not project.cfg.get("overlay", {}).get("enabled"):
         return []
+    if project.cfg.get("overlay", {}).get("kind") == "news":
+        return _news_overlay(project, st, on_event)
     import shutil
     if not (shutil.which("node") and shutil.which("npm")):
         on_event("WARN lyric HUD skipped: Node.js (node + npm) not found; install it from nodejs.org to get the overlay")
@@ -554,6 +570,32 @@ def step_overlay(project, st, on_event):
     fps = project.cfg["fps"]                                  # overlay pieces must match the finish pieces exactly, or the
     chunk = round(project.cfg["finish"]["chunk_seconds"] * fps)  # lyrics drift later with every piece
     O.encode(frames, project.path("overlay", pn), chunk_frames=chunk, fps=fps)
+    return []
+
+
+def news(project):
+    return project.cfg.get("kind") == "news"
+
+
+def _news_overlay(project, st, on_event):
+    """The news graphics (overlay/web/news.html): bug, name and title bars, headline straps, tagline, ticker, clock."""
+    import shutil
+    from . import news as N
+    from . import overlay as O
+    if not (shutil.which("node") and shutil.which("npm")):
+        on_event("WARN news graphics skipped: Node.js (node + npm) not found; install it from nodejs.org")
+        return []
+    pn = _pass_name(st)
+    data = N.overlay_data(project, project.path("out", f"{pn}_cut_edl.csv"))
+    data["page"] = "news.html"
+    os.makedirs(project.path("overlay"), exist_ok=True)
+    dj = project.path("overlay", "news_data.json")
+    project.save("overlay/news_data.json", data)
+    on_event(f"news graphics: {len(data['thirds'])} lower thirds, {data['frames']} frames")
+    frames = project.path("overlay", "news_frames")
+    O.render(dj, frames)
+    fps = project.cfg["fps"]
+    O.encode(frames, project.path("overlay", pn), chunk_frames=round(project.cfg["finish"]["chunk_seconds"] * fps), fps=fps)
     return []
 
 

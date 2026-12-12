@@ -1,0 +1,44 @@
+# News segments
+
+A local news broadcast from a script (Dec 11): your pictures of the set are the first frames, LTX 2.3 speaks the lines in each
+anchor's voice, the cut keeps every shot's own sound, and the station graphics are drawn in code over the finished picture,
+the same design every time. 16:9, from a 10-second bulletin to a few minutes.
+
+    nightshift news <project dir> news.json --assets <folder with the pictures>
+    nightshift -p <project dir> run
+
+or over MCP (an agent such as hexONE): `news_format` (the script format), `news_create(script)`, `pipeline_run`.
+
+## The script
+
+The full format is in `nightshift/news.py` (and `news_format` over MCP). In short:
+
+- **station**: call letters, channel, label, tagline ("LIVE · LOCAL · ALWAYS ON").
+- **anchors**: name and title (for name bars; optional), `noun`, `look` (the words LTX gets for them), `voice`, `sheet`
+  (their character sheet, one face on it: the takes are scored against it).
+- **sets**: the camera setups, each a picture that becomes the first frame: who is in it, the framing, which side each
+  anchor sits on, where the 16x9 window is ("a 16x9 window in the left portion of the frame"), the camera ("static").
+- **segments**: in order: the set, the speaker, `say` (the lines, with acting beats in parentheses: "(He pauses, glances
+  down at his notes, then back to the camera with a slight smile.)"), what the window shows, a sound effect, the lower third.
+- **lower thirds**: a headline strap `{"headline", "sub", "tab": "BREAKING NEWS"}` or an anchor's name and title
+  `{"anchor": "dan"}`. Names are optional.
+- **ticker**, `ticker_label`, `clock_time`, `live`.
+
+## How a segment becomes shots
+
+- Length comes from the words: about 2.6 words a second, plus a pause per acting beat, plus a breath at each end.
+- A segment longer than 9 seconds is cut at sentence ends into shots that move between the speaker's cameras (their
+  close-up, the two-shot, back); a short last sentence stays with the shot before it.
+- Each shot's prompt follows hexe's working layout: `Style: local news broadcast, realistic lighting. A static medium shot
+  captures <who> sitting at a news desk on the left side of the frame. <The window> displays <...>. Ambient sounds of a
+  television studio fill the space... The newscaster looks directly into the camera, speaking in <voice>, "<line>" <beat>
+  <...>. A subtle whooshing sound effect accompanies the transition of the graphics on the screen.`
+- The LTX rewriter is off for news, so the lines reach LTX word for word. The burned-in text check is off too (the set has
+  words on it).
+
+## The graphics
+
+`nightshift/overlay/web/news.html`, styled after hexe's references: a logo box (the hexagon channel number and the call
+letters), the headline on a deep blue bar with a thin rainbow rule, the second line on a light band, an optional red and
+white BREAKING NEWS tab, a ticker with its own label under the logo box, and the bug top right (channel, LIVE, clock). It is
+rendered frame by frame in headless Chromium (as the lyric HUD is) and keyed over the cut in finish.

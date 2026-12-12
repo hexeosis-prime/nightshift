@@ -38,7 +38,7 @@ catch (e) {
 }
 const page = await browser.newPage({ viewport: { width: data.width || 1920, height: data.height || 1080 } });
 page.on("pageerror", e => console.error("page error:", e.message));
-await page.goto(pathToFileURL(resolve(here, "overlay.html")).href);
+await page.goto(pathToFileURL(resolve(here, data.page || "overlay.html")).href);   // data.page: "news.html" for news graphics
 const fontsOk = await page.evaluate(d => window.init(d), data);
 if (!fontsOk) console.error("warning: fonts not loaded (run npm install in nightshift/overlay/web)");
 const end = to ? +to : data.frames;

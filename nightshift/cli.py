@@ -320,6 +320,14 @@ def cmd_new(a):
     print("next: nightshift doctor, then nightshift run (or nightshift app)")
 
 
+def cmd_news(a):
+    from . import news
+    p = news.create(a.dir, a.script, a.comfy_url, a.comfy_dir, mode=a.mode, assets=a.assets)
+    shots = p.shots("shots.json")
+    print(f"news project '{p.name}' at {p.root}: {len(shots)} shots, {round(sum(s['seconds_plan'] for s in shots), 1)} s")
+    print("next: nightshift -p <dir> run")
+
+
 def cmd_mcp(a):
     from . import mcp_server
     mcp_server.main(a.http, a.host, a.port, a.project_root, a.comfy_url, a.comfy_dir)
@@ -419,6 +427,10 @@ def main(argv=None):
     s.add_argument("--vibe", help="extra words for the song brief"); s.add_argument("--lyrics", help="lyrics file with [Section] tags")
     s.add_argument("--track", help="your own song instead of MiniMax Music 3"); s.add_argument("--track-start", type=float, default=0.0)
     s.add_argument("--comfy-url"); s.add_argument("--comfy-dir"); s.set_defaults(f=cmd_new)
+    s = sub.add_parser("news", help="new news segment from a script (news.json: station, anchors, sets, segments)")
+    s.add_argument("dir"); s.add_argument("script"); s.add_argument("--assets", help="where the script's pictures are")
+    s.add_argument("--mode", choices=["director", "yolo"], default="yolo"); s.add_argument("--comfy-url"); s.add_argument("--comfy-dir")
+    s.set_defaults(f=cmd_news)
 
     s = sub.add_parser("mcp", help="MCP server for agents (stdio, or --http for agents on another machine)")
     s.add_argument("--http", action="store_true"); s.add_argument("--host", default="127.0.0.1"); s.add_argument("--port", type=int, default=8765)

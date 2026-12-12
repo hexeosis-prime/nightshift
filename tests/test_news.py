@@ -1,0 +1,97 @@
+"""News segments end to end against the fake ComfyUI (Dec 11): a script -> shots timed from the words, long reads cut across
+cameras, hexe's prompt layout; a run to the end keeps each clip's sound and keys the news graphics over the picture."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+from fake_comfy import serve as fake_serve
+from nightshift import news as N
+from nightshift import pipeline
+from nightshift.project import Project
+
+SCRIPT = {
+    "title": "VJ packs drop",
+    "station": {"call": "KHEXX", "channel": "6", "tagline": "LIVE · LOCAL · ALWAYS ON"},
+    "anchors": {
+        "dan": {"name": "Dan Mitchell", "title": "Anchor", "noun": "man", "sheet": "dan_sheet.png",
+                "look": "a male anchor in his mid 20s with short brown hair and a neatly pressed navy blue suit",
+                "voice": "a professional, slightly formal voice"},
+        "sarah": {"name": "Sarah Carter", "title": "Anchor", "noun": "woman", "sheet": "sarah_sheet.png",
+                  "look": "a female anchor in her late 30s with a shoulder-length blonde bob and a navy blazer",
+                  "voice": "a warm, confident voice"}},
+    "sets": {"dan_cu": {"image": "dan_cu.png", "who": ["dan"], "framing": "close", "screen": "the big screen beside him"},
+             "sarah_cu": {"image": "sarah_cu.png", "who": ["sarah"], "framing": "close"},
+             "two": {"image": "two.png", "who": ["dan", "sarah"], "framing": "medium", "sides": {"dan": "left", "sarah": "right"}},
+             "wide": {"image": "wide.png", "who": [], "framing": "wide"}},
+    "segments": [
+        {"set": "wide", "seconds": 3, "action": "The camera glides slowly toward the desk.", "sfx": "a short news theme sting"},
+        {"set": "dan_cu", "speaker": "dan", "lower_third": {"anchor": "dan"},
+         "screen": "kaleidoscopic hexagon patterns shifting through cyan, magenta and yellow",
+         "say": "This just in. Several brand new looping VJ video packs are now available from HEX-E-O-SYS. "
+                "(He pauses briefly, glancing down at his notes, then back to the camera with a slight smile.) Is that right?"},
+        {"set": "sarah_cu", "speaker": "sarah",
+         "lower_third": {"headline": "HEXEOSIS VJ LOOPS NOW AVAILABLE", "sub": "Innovative visuals for creatives", "tab": "BREAKING NEWS"},
+         "say": "It is, Dan. Ten new packs, each a seamless loop, made for live shows and big screens. Some are calm and slow, "
+                "some hit hard on every beat. (She smiles.) You can preview every one of them online tonight, and the first "
+                "pack is free for viewers of this station."}],
+    "ticker": ["Market watch: tech sector rising", "Hexeosis loops get rave reviews"], "ticker_label": "NEW RELEASES",
+    "clock_time": "6:30"}
+
+
+def main():
+    # planning: words to seconds, long reads cut at sentence ends across the speaker's cameras, hexe's layout
+    shots = N.plan(json.loads(json.dumps(SCRIPT)))
+    assert [s["set"] for s in shots] == ["wide", "dan_cu", "sarah_cu", "two", "sarah_cu"], [s["set"] for s in shots]
+    assert all(s["seconds"] <= N.MAX_SHOT + 2.5 for s in shots)
+    txt = N.prompt(SCRIPT, shots[1])
+    assert txt.startswith("Style: local news broadcast, realistic lighting. A static close-up captures a male anchor") and \
+        '"This just in."' in txt and "glancing down at his notes" in txt and "whooshing" in txt, txt
+    assert "Is that right?" in txt                       # a 3-word tail rides with the shot before it
+    assert '"Some are calm and slow, some hit hard on every beat."' in N.prompt(SCRIPT, shots[3])
+    assert "The woman on the right" in N.prompt(SCRIPT, shots[3]) and "The other anchor listens" in N.prompt(SCRIPT, shots[3])
+    print("ok   plan: 5 shots from 3 segments, timed from the words; prompts in hexe's news layout")
+
+    tmp = tempfile.mkdtemp(prefix="ns_news_")
+    try:
+        comfy = os.path.join(tmp, "ComfyUI")
+        for d in ("input", "output"):
+            os.makedirs(os.path.join(comfy, d))
+        assets = os.path.join(tmp, "assets")
+        os.makedirs(assets)
+        for f in ("dan_sheet.png", "sarah_sheet.png", "dan_cu.png", "sarah_cu.png", "two.png", "wide.png"):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1152", "-frames:v", "1",
+                            os.path.join(assets, f)], check=True)
+        fsrv, _ = fake_serve(comfy, 18488, render_seconds=0.05)
+        script = dict(SCRIPT, assets=assets)
+        p = N.create(os.path.join(comfy, "output", "nightshift", "news-test"), script, "http://127.0.0.1:18488", comfy, mode="yolo")
+        assert p.cfg["kind"] == "news" and not p.cfg["ltx_rewrite"] and p.cfg["qc"]["text"] is False
+        assert all(s["first_frame"].startswith("refs/news/") for s in p.shots("shots.json"))
+        st = pipeline.run(Project(p.root), on_event=lambda m: None)
+        assert st["step"] == "done", st
+        out = p.path("out", "pass01.mp4")
+        streams = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", out],
+                                 capture_output=True, text=True).stdout.split()
+        assert streams.count("video") == 1 and streams.count("audio") == 1, streams
+        cut = p.load("cut.json")
+        assert cut["audio"] == "clips" and all(c.get("src") for c in cut["shots"])
+        assert os.path.exists(p.path("overlay", "pass01", "ov_00.webm")), "news graphics keyed over the cut"
+        data = p.load("overlay/news_data.json")
+        assert [t["kind"] for t in data["thirds"]] == ["name", "headline"] and data["thirds"][1]["tab"] == "BREAKING NEWS"
+        job = json.load(open(p.path("jobs", "n02_video.json")))
+        prm = next(v["inputs"]["value"] for v in job.values() if v.get("_meta", {}).get("title", "").startswith("ns_prompt"))
+        assert '"This just in."' in prm and not any(v["class_type"] == "TextGenerateLTX2Prompt" for v in job.values())
+        print("ok   run: 5 clips cut with their own sound, the news graphics keyed in, the lines reach LTX word for word")
+        fsrv.shutdown()
+        print("news ok")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

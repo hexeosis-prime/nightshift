@@ -6,6 +6,8 @@ cut.json
   crop, crop_y           the 16:9 window taken from it (crop_y null = centred)
   final_size             delivery size (null = keep the crop)
   start, until           song range
+  audio                  "clips": no song; each shot keeps its own sound (a news segment: the anchors' voices from LTX),
+                         every shot has "seconds" and the cut runs as long as they add up to
   shots: [{"id", "src", "beats" | "seconds", "in", "speed"}]
      beats   the shot ends on the Nth beat after it starts (cuts land on the grid)
      seconds plain duration; the last shot runs to "until"
@@ -59,9 +61,14 @@ class Cut:
         cx = c.get("crop_x")
         self.cx = (self.W - self.cw) // 2 if cx is None else int(cx)
         self.final = c.get("final_size", [1920, 1080])
-        self.song = self.P(c["song"])
+        self.clip_audio = c.get("audio") == "clips"
         self.start = float(c.get("start", 0.0))
-        self.until = min(float(c["until"]), duration(self.song)) if c.get("until") else duration(self.song)
+        if self.clip_audio:
+            self.song = None
+            self.until = self.start + sum(float(s.get("seconds", 0)) for s in c["shots"])
+        else:
+            self.song = self.P(c["song"])
+            self.until = min(float(c["until"]), duration(self.song)) if c.get("until") else duration(self.song)
         self.beats = json.load(open(self.P(c["beatmap"])))["beats"] if c.get("beatmap") else None
         self.shots = c["shots"]
         cuts, t = [self.start], self.start
@@ -92,7 +99,8 @@ class Cut:
                 + ",format=yuv420p")
 
     def segname(self, i, s, n):
-        key = json.dumps([s.get("src"), s.get("in", 0.0), s.get("speed"), n, self.vf()], sort_keys=True)
+        key = json.dumps([s.get("src"), s.get("in", 0.0), s.get("speed"), n, self.vf()] + (["clip audio"] if self.clip_audio else []),
+                         sort_keys=True)
         return f"{i:03d}_{s['id']}_{hashlib.md5(key.encode()).hexdigest()[:8]}.mp4"
 
     def segdir(self, out):
@@ -123,8 +131,20 @@ class Cut:
                 if have < n:
                     warnings.append(f"{s['id']}: clip has {have} frames for a {n}-frame slot (last frame holds)")
                 inp, pre = ["-ss", str(s.get("in", 0.0)), "-i", src], (f"setpts=PTS/{s['speed']}," if s.get("speed") else "")
-            _run(["ffmpeg", "-v", "error", "-y", *inp, "-vf", pre + self.vf() + f",tpad=stop_mode=clone:stop_duration={n / self.fps + 1}",
-                  "-frames:v", str(n), "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-r", str(self.fps), "-map_metadata", "-1", seg + ".part.mp4"])
+            if self.clip_audio:          # the shot's own sound, cut or padded with silence to the slot
+                secs = n / self.fps
+                has_a = (not src.lower().endswith(STILL_EXT)) and _run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
+                                                                         "stream=index", "-of", "csv=p=0", src]).strip()
+                ain = [] if has_a else ["-f", "lavfi", "-t", f"{secs:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
+                amap = ["-map", "0:v", "-map", "0:a" if has_a else "1:a"]
+                arate = f"atempo={float(s['speed'])}," if (has_a and s.get("speed")) else ""
+                aud = ["-af", f"{arate}aresample=48000,apad,atrim=0:{secs:.4f}", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "2"]
+                _run(["ffmpeg", "-v", "error", "-y", *inp, *ain, *amap, "-vf", pre + self.vf() + f",tpad=stop_mode=clone:stop_duration={n / self.fps + 1}",
+                      "-frames:v", str(n), *aud, "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-r", str(self.fps), "-map_metadata", "-1",
+                      seg + ".part.mp4"])
+            else:
+                _run(["ffmpeg", "-v", "error", "-y", *inp, "-vf", pre + self.vf() + f",tpad=stop_mode=clone:stop_duration={n / self.fps + 1}",
+                      "-frames:v", str(n), "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-r", str(self.fps), "-map_metadata", "-1", seg + ".part.mp4"])
             os.replace(seg + ".part.mp4", seg)
             on_event(f"seg {i:03d} {s['id']} {n}f")
         return warnings
@@ -139,8 +159,12 @@ class Cut:
         with open(lst, "w") as f:
             f.write("".join(f"file '{p}'\n" for p in segs))
         total = self.fr[-1] / self.fps
-        _run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-ss", str(self.start), "-t", str(total), "-i", self.song,
-              "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest", "-map_metadata", "-1", out])
+        if self.clip_audio:
+            _run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-c:a", "aac", "-b:a", "320k",
+                  "-movflags", "+faststart", "-map_metadata", "-1", out])
+        else:
+            _run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-ss", str(self.start), "-t", str(total), "-i", self.song,
+                  "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest", "-map_metadata", "-1", out])
         edl = os.path.splitext(out)[0] + "_edl.csv"
         with open(edl, "w", newline="") as f:
             w = csv.writer(f)

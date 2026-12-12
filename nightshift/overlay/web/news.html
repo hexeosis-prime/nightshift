@@ -1,0 +1,155 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: "BC"; src: url("node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2"); font-weight: 700; }
+@font-face { font-family: "BC"; src: url("node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-500-normal.woff2"); font-weight: 500; }
+@font-face { font-family: "InterD"; src: url("node_modules/@fontsource/inter/files/inter-latin-800-normal.woff2"); font-weight: 800; }
+@font-face { font-family: "JBM"; src: url("node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2"); font-weight: 700; }
+html, body { margin: 0; background: transparent; }
+canvas { display: block; }
+</style></head>
+<body><canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// Nightshift news graphics (Dec 11): a station bug, lower thirds (an anchor's name and title, or a headline strap), the
+// tagline, a ticker and a clock, drawn over the finished cut frame by frame (render.mjs with data.page = "news.html") and keyed
+// in finish. Styled after hexe's KHEXX 6 reference: a deep blue bar, the hexagon 6 with a rainbow edge, white condensed names,
+// rainbow diagonal stripes. Every frame is a pure function of the frame number.
+let D = null, ctx = null, W = 1920, H = 1080;
+const RAINBOW = ["#19b5fe", "#2f6bff", "#8a4dff", "#e83cff", "#ff3d7f", "#ff8a1f", "#ffd21f", "#3ddc84"];
+const BLUE0 = "#071a63", BLUE1 = "#0b3bc4", BLUE2 = "#1662ff", INK = "#ffffff", SOFT = "rgba(255,255,255,0.78)";
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3), easeIn = x => Math.pow(clamp(x), 3);
+
+function hexPath(cx, cy, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; ctx[i ? "lineTo" : "moveTo"](cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+  ctx.closePath();
+}
+function rainbowStroke(x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  RAINBOW.forEach((c, i) => g.addColorStop(i / (RAINBOW.length - 1), c));
+  return g;
+}
+function logo(cx, cy, r, num) {          // the hexagon 6: rainbow rim, deep blue face, white numeral
+  hexPath(cx, cy, r); ctx.fillStyle = rainbowStroke(cx - r, cy - r, cx + r, cy + r); ctx.fill();
+  hexPath(cx, cy, r * 0.8); const g = ctx.createLinearGradient(cx, cy - r, cx, cy + r); g.addColorStop(0, "#f4f6ff"); g.addColorStop(1, "#c9d2ee");
+  ctx.fillStyle = g; ctx.fill();
+  ctx.fillStyle = BLUE0; ctx.font = `700 ${Math.round(r * 1.25)}px BC`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(num || "", cx, cy + r * 0.06);
+}
+function stripes(x, y, h, n, w, gap, alpha) {   // the diagonal rainbow stripes at the bar's end
+  for (let i = 0; i < n; i++) {
+    const sx = x + i * (w + gap);
+    ctx.beginPath(); ctx.moveTo(sx + h * 0.35, y); ctx.lineTo(sx + h * 0.35 + w, y); ctx.lineTo(sx + w, y + h); ctx.lineTo(sx, y + h); ctx.closePath();
+    ctx.fillStyle = RAINBOW[(i * 2 + 1) % RAINBOW.length]; ctx.globalAlpha = alpha; ctx.fill(); ctx.globalAlpha = 1;
+  }
+}
+function text(s, x, y, font, color, align = "left", spacing = 0) {
+  ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "alphabetic"; ctx.letterSpacing = spacing + "px";
+  ctx.fillText(s, x, y); ctx.letterSpacing = "0px";
+}
+
+// ---- the strap: logo box, headline bar, a light second line, an optional BREAKING tab (hexe's refs, Dec 11) ------------
+const SX = 96, SR = 1824, LB = 212, TOP = 806, HB = 104, SUB = 56;          // left, right, logo box width, bar top, heights
+function logoBox(k) {
+  const S = D.station, x = SX, y = TOP, h = HB + SUB;
+  ctx.save(); ctx.globalAlpha *= k;
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, "#0c2a8a"); g.addColorStop(1, "#06144a");
+  ctx.fillStyle = g; ctx.fillRect(x, y, LB, h);
+  ctx.fillStyle = rainbowStroke(x, 0, x + LB, 0); ctx.fillRect(x, y, LB, 4);
+  logo(x + LB / 2, y + 62, 44, S.channel);
+  ctx.fillStyle = "rgba(255,255,255,0.10)"; ctx.fillRect(x, y + h - 44, LB, 44);
+  text(`${S.call} ${S.channel || ""}`.trim(), x + LB / 2, y + h - 12, "700 30px BC", INK, "center", 1);
+  ctx.restore();
+}
+function strap(it, f) {
+  const fps = D.fps, inF = Math.round(0.5 * fps), outF = Math.round(0.35 * fps);
+  if (f < it.f0 || f > it.f1) return 0;
+  const kIn = easeOut((f - it.f0) / inF), kOut = easeIn((f - (it.f1 - outF)) / outF), k = kIn * (1 - kOut);
+  if (k <= 0) return 0;
+  const x0 = SX + LB, w = SR - x0;
+  const main = it.kind === "name" ? it.name : it.headline, sub = it.kind === "name" ? it.title : it.sub;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x0, TOP - 60, w * k, HB + SUB + 70); ctx.clip();             // the bars wipe out of the logo box
+  const g = ctx.createLinearGradient(0, TOP, 0, TOP + HB); g.addColorStop(0, "#1b56e8"); g.addColorStop(0.5, "#0d36b0"); g.addColorStop(1, "#08216f");
+  ctx.fillStyle = g; ctx.fillRect(x0, TOP, w, HB);
+  const sheen = ctx.createLinearGradient(x0, 0, x0 + w, 0); sheen.addColorStop(0, "rgba(255,255,255,0.10)"); sheen.addColorStop(0.6, "rgba(255,255,255,0)");
+  ctx.fillStyle = sheen; ctx.fillRect(x0, TOP, w, HB / 2);
+  ctx.fillStyle = rainbowStroke(x0, 0, x0 + w, 0); ctx.fillRect(x0, TOP, w, 4);
+  ctx.font = "700 80px BC";
+  let size = 80; while (size > 52 && ctx.measureText(main || "").width > w - 80) { size -= 2; ctx.font = `700 ${size}px BC`; }
+  text(main || "", x0 + 34 + (1 - kIn) * 30, TOP + HB / 2 + size * 0.36, `700 ${size}px BC`, INK, "left", 1);
+  if (sub) {
+    const sg = ctx.createLinearGradient(0, TOP + HB, 0, TOP + HB + SUB); sg.addColorStop(0, "#f2f4f9"); sg.addColorStop(1, "#d9deea");
+    ctx.fillStyle = sg; ctx.fillRect(x0, TOP + HB, w, SUB);
+    text(sub.toUpperCase(), x0 + 34 + (1 - kIn) * 30, TOP + HB + 42, "500 38px BC", "#0a1a4a", "left", 2);
+  }
+  ctx.restore();
+  if (it.tab) {                                                                          // BREAKING | NEWS
+    const [a, b2] = String(it.tab).toUpperCase().split(/\s+/, 2), ty = TOP - 52, kk = easeOut((f - it.f0 - 0.25 * fps) / inF) * (1 - kOut);
+    if (kk > 0) {
+      ctx.save(); ctx.globalAlpha *= kk;
+      ctx.font = "700 40px BC"; const wa = ctx.measureText(a).width + 34, wb = b2 ? ctx.measureText(b2).width + 34 : 0;
+      ctx.fillStyle = "#d4111f"; ctx.fillRect(SX, ty, wa, 52); text(a, SX + wa / 2, ty + 41, "700 40px BC", INK, "center", 1);
+      if (b2) { ctx.fillStyle = "#f2f4f9"; ctx.fillRect(SX + wa, ty, wb, 52); text(b2, SX + wa + wb / 2, ty + 41, "700 40px BC", "#0a1a4a", "center", 1); }
+      ctx.restore();
+    }
+  }
+  return k;
+}
+
+// ---- bug, clock, ticker ------------------------------------------------------------------------------------
+function bug(f) {
+  const k = easeOut(f / (0.6 * D.fps)), S = D.station;
+  ctx.save(); ctx.globalAlpha *= 0.94 * k;
+  let x = W - 86;
+  logo(x, 92, 36, S.channel);
+  x -= 58;
+  if (D.live) {
+    ctx.font = "700 32px BC"; const lw = ctx.measureText("LIVE").width + 30;
+    ctx.fillStyle = "#d4111f"; ctx.fillRect(x - lw, 74, lw, 38); text("LIVE", x - lw / 2, 104, "700 32px BC", INK, "center", 2);
+    x -= lw + 14;
+  }
+  if (D.clock) {
+    const secs = (D.clock_start || 0) + f / D.fps, hh = Math.floor(secs / 3600) % 12 || 12, mm = Math.floor(secs / 60) % 60;
+    text(`${hh}:${String(mm).padStart(2, "0")}`, x, 104, "700 32px BC", INK, "right", 1);
+  }
+  ctx.restore();
+}
+function ticker(f) {
+  if (!D.ticker.length) return;
+  const Y = TOP + HB + SUB + 10, TH = 50, k = easeOut((f - 0.8 * D.fps) / (0.5 * D.fps));
+  if (k <= 0) return;
+  ctx.save(); ctx.globalAlpha *= k;
+  ctx.fillStyle = "rgba(5,14,46,0.94)"; ctx.fillRect(SX, Y, SR - SX, TH);
+  ctx.save(); ctx.beginPath(); ctx.rect(SX + LB, Y, SR - SX - LB, TH); ctx.clip();
+  ctx.font = "500 32px BC"; ctx.letterSpacing = "1px";
+  const sep = "  ...  ", line = D.ticker.join(sep).toUpperCase() + sep, lw = ctx.measureText(line).width, speed = 130;
+  const off = (f / D.fps * speed) % lw;
+  for (let x = SX + LB + 16 - off; x < W; x += lw) text(line, x, Y + 37, "500 32px BC", INK, "left", 1);
+  ctx.restore();
+  ctx.fillStyle = "#0c2a8a"; ctx.fillRect(SX, Y, LB, TH);
+  text((D.ticker_label || "HEADLINES").toUpperCase(), SX + LB / 2, Y + 36, "700 28px BC", INK, "center", 1);
+  ctx.restore();
+}
+
+window.renderAt = function (f) {
+  ctx.clearRect(0, 0, W, H);
+  const tail = easeIn((f - (D.frames - 0.6 * D.fps)) / (0.6 * D.fps));
+  ctx.save(); ctx.globalAlpha = 1 - tail;
+  bug(f);
+  let shown = 0;
+  for (const it of D.thirds) shown = Math.max(shown, strap(it, f));
+  if (shown > 0 || D.ticker.length) logoBox(D.ticker.length ? 1 : shown);   // the logo box stays while the ticker runs
+  ticker(f);
+  ctx.restore();
+  return document.getElementById("c").toDataURL("image/png");
+};
+window.init = async function (data) {
+  D = data; W = D.width || 1920; H = D.height || 1080;
+  D.thirds = D.thirds || []; D.ticker = D.ticker || []; D.station = D.station || {};
+  const cv = document.getElementById("c"); cv.width = W; cv.height = H; ctx = cv.getContext("2d");
+  await Promise.all(["700 40px BC", "500 20px BC", "700 20px JBM"].map(s => document.fonts.load(s)));
+  return document.fonts.check("700 40px BC");
+};
+</script></body></html>

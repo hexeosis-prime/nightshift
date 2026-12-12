@@ -35,7 +35,9 @@ Mode 'yolo' runs to the end (projects made in Studio or with create_from_plan sk
 Shot fields that matter: mode (ff|fflf|lipsync|t2v|reuse), anchor (first words of the lyric line a lip-sync shot starts on),
 chars, world, framing (close|medium|wide), action, location, video (motion prompt; {lead} = the character's identity words),
 seed, still ('edit' = identity-edited from the character sheet), takes (best-of-N), arrive_frame, first_frame/last_frame, expr.
-Read docs/techniques.md in the repo for the craft (rescue first/last-frame, self-consistent last frames, relight edits)."""
+Read docs/techniques.md in the repo for the craft (rescue first/last-frame, self-consistent last frames, relight edits).
+News segments: news_format, then news_create(script), then pipeline_run: the set pictures are the first frames, LTX speaks the
+lines, the station graphics are drawn over the cut.""" 
 
 ROOT = os.environ.get("NIGHTSHIFT_HOME")
 COMFY = {"url": os.environ.get("NIGHTSHIFT_COMFY_URL") or None, "dir": os.environ.get("NIGHTSHIFT_COMFY_DIR") or None}
@@ -163,6 +165,36 @@ def create_from_plan(plan: dict, name: str = "", length: str = "medium", aspect:
     with open(p.path("studio.log"), "a", encoding="utf-8") as f:
         f.write(f"{time.strftime('%H:%M:%S')}  project planned by an agent over MCP: \"{pl.get('title')}\", {len(pl['shots'])} shots\n")
     return {"project": nm, "title": pl.get("title"), "shots": len(pl["shots"]), "characters": list(pl["characters"]),
+            "next": f"pipeline_run(project='{nm}'), then poll pipeline_status every few minutes"}
+
+
+@server.tool()
+def news_format() -> str:
+    """The news script format for news_create (station, anchors, sets = the pictures used as first frames, segments with the
+    lines to say and the lower thirds, ticker). Read this first when you write a news segment."""
+    from . import news
+    return news.__doc__
+
+
+@server.tool()
+def news_create(script: dict, name: str = "", assets: str = "", mode: str = "yolo") -> dict:
+    """Make a news project from a script in news_format's shape. assets: the folder on the GPU machine with the set pictures
+    and anchor sheets (default: the script's "assets", else next to the projects folder). mode: yolo (runs to the end) | director
+    (stops at the video takes and the finished pass for the human). Then call pipeline_run(project)."""
+    from . import news, studio
+    if not ROOT:
+        raise ValueError("start the server with --project-root")
+    nm = studio.slug(name or script.get("title") or "news")
+    base, k = nm, 2
+    while os.path.exists(os.path.join(ROOT, nm)):
+        nm, k = f"{base}-{k}", k + 1
+    p = news.create(os.path.join(ROOT, nm), script, COMFY["url"], COMFY["dir"], mode=mode, assets=assets or None)
+    shots = p.shots("shots.json")
+    with open(p.path("studio.log"), "a", encoding="utf-8") as f:
+        f.write(f"{time.strftime('%H:%M:%S')}  news segment made by an agent over MCP: \"{script.get('title')}\", {len(shots)} shots\n")
+    return {"project": nm, "shots": [{"id": s["id"], "set": s["news"]["set"], "seconds": s["seconds_plan"],
+                                      "speaker": s["news"].get("speaker")} for s in shots],
+            "seconds": round(sum(s["seconds_plan"] for s in shots), 1),
             "next": f"pipeline_run(project='{nm}'), then poll pipeline_status every few minutes"}
 
 
