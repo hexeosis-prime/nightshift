@@ -45,6 +45,8 @@ by ffmpeg (no samples). The studio graphics start after it.
 
 No music from LTX: the prompt says so several ways and the negative prompt lists it. After the pick, faster-whisper finds
 where each clip's talking starts and ends, and the cut keeps the clip's sound only there, over one steady room tone.
+The same span tightens the edit: a shot ends 0.45 s after its last word, 1.6 s when it ends on a reaction "( )", and the
+last shot gets 0.6 s more (never longer than planned).
 "sfx" is for sounds that are not music (a paper shuffle, a whoosh); a theme, sting or jingle there is dropped, since the
 open carries the theme.
 
@@ -355,6 +357,11 @@ def render_open(project):
     return out
 
 
+# Dec 12: each shot ends this long after its last word (no dead air); a shot that ends on a scripted reaction keeps longer
+# so the joke lands, and the last shot of the piece gets a little more before the end.
+TAIL_S, TAIL_BEAT, TAIL_LAST, MIN_CUT = 0.45, 1.6, 0.6, 1.2
+
+
 def speech_span(project, src):
     """Where the talking is in a clip, [first word start, last word end] in seconds, from faster-whisper (cached in
     news_speech.json by file and size). None when nothing is heard. The cut keeps the clip's sound only inside this span
@@ -392,6 +399,13 @@ def mark_speech(project, cut):
             span = None
         if span:
             c["speech"] = [0.0 if (s.get("news") or {}).get("sfx") else span[0], span[1]]
+            plan_s = float(c.get("seconds_plan") or c["seconds"])
+            c["seconds_plan"] = plan_s
+            parts = (s.get("news") or {}).get("parts") or []
+            tail = TAIL_BEAT if parts and parts[-1][0] == "beat" else TAIL_S
+            if c is cut["shots"][-1]:
+                tail += TAIL_LAST
+            c["seconds"] = round(max(MIN_CUT, min(plan_s, span[1] - float(c.get("in", 0.0)) + tail)), 3)
         else:
             c.pop("speech", None)
     return cut

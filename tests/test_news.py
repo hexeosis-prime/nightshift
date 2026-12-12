@@ -73,8 +73,34 @@ def check_cuts():
     print("ok   cuts: a cut inside a clip is found, a flash is not; a long line leaves the wide for a close-up")
 
 
+def check_tighten():
+    """mark_speech trims dead air: 0.45 s after the last word, 1.6 s after it when the shot ends on a reaction."""
+    from unittest import mock
+    from nightshift import project as P
+    d = tempfile.mkdtemp(prefix="ns_tight_")
+    try:
+        p = P.init(os.path.join(d, "p"))
+        p.save("shots.json", {"shots": [
+            {"id": "a", "mode": "ff", "news": {"parts": [["say", "Hello."]]}},
+            {"id": "b", "mode": "ff", "news": {"parts": [["say", "Hi."], ["beat", "He grins."]]}},
+            {"id": "c", "mode": "ff", "news": {"parts": [["say", "Bye."]]}}]})
+        cut = {"shots": [{"id": k, "src": f"clips/{k}.mp4", "seconds": 5.0} for k in "abc"]}
+        with mock.patch.object(N, "speech_span", lambda project, src: [0.0, 2.0]):
+            N.mark_speech(p, cut)
+        got = [x["seconds"] for x in cut["shots"]]
+        assert got == [2.45, 3.6, 3.05], got
+        assert all(x["seconds_plan"] == 5.0 for x in cut["shots"])
+        with mock.patch.object(N, "speech_span", lambda project, src: [0.0, 2.0]):
+            N.mark_speech(p, cut)                                   # again (a later pass): same result, plan kept
+        assert [x["seconds"] for x in cut["shots"]] == got
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    print("ok   tighten: shots end just after the last word, reactions keep their beat")
+
+
 def main():
     check_cuts()
+    check_tighten()
     # planning: words to seconds, long reads cut at sentence ends across the speaker's cameras, hexe's layout
     shots = N.plan(json.loads(json.dumps(SCRIPT)))
     assert [s["set"] for s in shots] == ["wide", "dan_cu", "sarah_cu", "two", "sarah_cu"], [s["set"] for s in shots]
