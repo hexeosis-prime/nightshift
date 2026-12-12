@@ -63,6 +63,13 @@ def check_cuts():
     sets = dict(SCRIPT["sets"], two=dict(SCRIPT["sets"]["two"], framing="wide"))
     long = dict(SCRIPT, sets=sets, segments=[{"set": "two", "speaker": "sarah", "say": " ".join(["word"] * 16)}])
     assert N.plan(long)[0]["set"] == "sarah_cu", N.plan(long)[0]["set"]
+    # Dec 12: close-up, then a long line planned on the wide two-shot, then a third line: the long line goes to her other
+    # close camera, and the third does not repeat that picture
+    sets2 = dict(sets, sarah_cu2={"image": "sarah_cu.png", "who": ["sarah"], "framing": "medium"})
+    seg = {"set": "sarah_cu", "speaker": "sarah", "say": "Bees have been saying it for millions of years, Dan. Six sides, no wasted "
+           "space, and it tiles the plane perfectly. (She pauses and gives the camera a long, flat look.) The circle has already demanded a recount."}
+    got = [x["set"] for x in N.plan(dict(SCRIPT, sets=sets2, segments=[seg]))]
+    assert got == ["sarah_cu", "sarah_cu2", "sarah_cu"], got
     print("ok   cuts: a cut inside a clip is found, a flash is not; a long line leaves the wide for a close-up")
 
 

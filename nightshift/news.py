@@ -118,11 +118,11 @@ def _cameras(script, seg):
 WIDE_MAX = 4.5         # longest line kept on a wide set (Dec 12: a 6.3 s line in the two-shot made LTX cut to a close-up)
 
 
-def _closer(script, who):
-    """The tightest set with only this anchor in it (close, then medium)."""
+def _closer(script, who, avoid=None):
+    """The tightest set with only this anchor in it (close, then medium), not the set just used if there is another."""
     for fr in ("close", "medium"):
         for k, v in script["sets"].items():
-            if v.get("framing") == fr and (v.get("who") or []) == [who]:
+            if v.get("framing") == fr and (v.get("who") or []) == [who] and k != avoid:
                 return k
     return None
 
@@ -142,8 +142,11 @@ def plan(script):
             n += 1
             secs = float(seg["seconds"]) if seg.get("seconds") else max(MIN_SHOT, seconds_for(g)) if g else 4.0
             cam = cams[gi % len(cams)]
+            prev = shots[-1]["set"] if shots else None
             if seg.get("speaker") and g and secs > WIDE_MAX and script["sets"][cam].get("framing") == "wide":
-                cam = _closer(script, seg["speaker"]) or cam      # long lines in a wide: LTX cuts to a close-up of its own
+                cam = _closer(script, seg["speaker"], avoid=prev) or cam   # long lines in a wide: LTX cuts to a close-up of its own
+            if gi and cam == prev:                         # the same picture twice in a row inside one segment is a jump cut
+                cam = next((c for c in cams if c != prev and not (secs > WIDE_MAX and script["sets"][c].get("framing") == "wide")), cam)
             shots.append({"id": f"n{n:02d}", "segment": si, "set": cam, "speaker": seg.get("speaker"),
                           "parts": g, "seconds": round(secs, 2), "screen": seg.get("screen"), "sfx": seg.get("sfx") if gi == 0 else None,
                           "action": seg.get("action"), "camera": seg.get("camera"),
