@@ -57,3 +57,9 @@ The wide two-shot with Sarah's 6.3 s line came back as: the wide for 2 frames, a
 - **Planning:** a line longer than 4.5 s planned on a wide set moves to the speaker's own close-up.
 - **Prompt:** wide sets with people say "The shot stays wide from start to end: no close-up and no cut to another angle", and their negative prompt adds close-up, cut to close-up, different camera angle, camera cut, zoom in (a shot's `"negative"` in shots.json is added to the graph's negative).
 - **Check:** `qc.inner_cut()` looks at every news clip before the cut (`project.json qc.cuts`, on for news). A cut is a change between two frames that stays (mean change of a small grey copy about 55 on the cut, under 5 for talking and moving screens); a flash that comes and goes is not one. A clip with a cut gets a new take with a new seed, as burned-in text does.
+
+## Sizes, and why talking moved off the wide (Dec 12)
+
+LTX makes 1280x768 (a half-size first pass, 640x384, then its latent upsampler doubles it); the cut takes the middle 1280x720 and the finish scales it 1.5x to 1920x1080. The crop loses nothing and the scale only magnifies what is there. In the wide two-shot a face is about 60 px across in LTX's frame (30 px in the first pass), so expressions and eyes are improvised at that size: Dan's grin in the last shot of geometry test 3 came out with odd eyes. A talking shot on a wide set now moves to a tighter set with the same people (`"framing": "medium"`, same `"who"`) when the script has one; the wide is for the establishing shot and shots without lines.
+
+The finish now re-makes any chunk older than the cut or its overlay chunk: a re-run after the edit was tightened had joined the old picture to the new sound.

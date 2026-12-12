@@ -70,6 +70,11 @@ def check_cuts():
            "space, and it tiles the plane perfectly. (She pauses and gives the camera a long, flat look.) The circle has already demanded a recount."}
     got = [x["set"] for x in N.plan(dict(SCRIPT, sets=sets2, segments=[seg]))]
     assert got == ["sarah_cu", "sarah_cu2", "sarah_cu"], got
+    # a tighter two-shot takes the talking two-shot lines; the wide keeps the line-less establishing shot
+    sets3 = dict(sets2, two_med={"image": "two.png", "who": ["sarah", "dan"], "framing": "medium"})
+    segs = [{"set": "two", "action": "They shuffle their papers."}, {"set": "two", "speaker": "dan", "say": "So the circle is pointless?"}]
+    got = [x["set"] for x in N.plan(dict(SCRIPT, sets=sets3, segments=segs))]
+    assert got == ["two", "two_med"], got
     print("ok   cuts: a cut inside a clip is found, a flash is not; a long line leaves the wide for a close-up")
 
 
