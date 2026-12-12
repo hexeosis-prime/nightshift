@@ -44,7 +44,30 @@ SCRIPT = {
     "clock_time": "6:30"}
 
 
+def check_cuts():
+    """qc.inner_cut finds a cut that stays and ignores a 2-frame flash; a long line planned on a wide set moves to a close-up."""
+    from nightshift import qc
+    d = tempfile.mkdtemp(prefix="ns_cut_")
+    try:
+        a = os.path.join(d, "cut.mp4"); b = os.path.join(d, "flash.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x192:r=24:d=1", "-f", "lavfi", "-i",
+                        "mandelbrot=s=320x192:r=24", "-filter_complex", "[1]trim=duration=1,setpts=PTS-STARTPTS[m];[0][m]concat=n=2",
+                        "-pix_fmt", "yuv420p", a], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x192:r=24:d=2", "-vf",
+                        "drawbox=c=white:t=fill:enable='between(n,20,21)'", "-pix_fmt", "yuv420p", b], check=True)
+        ca, cb = qc.inner_cut(a), qc.inner_cut(b)
+        assert ca["cut"] and 22 <= ca["frame"] <= 26, ca
+        assert not cb["cut"], cb
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    sets = dict(SCRIPT["sets"], two=dict(SCRIPT["sets"]["two"], framing="wide"))
+    long = dict(SCRIPT, sets=sets, segments=[{"set": "two", "speaker": "sarah", "say": " ".join(["word"] * 16)}])
+    assert N.plan(long)[0]["set"] == "sarah_cu", N.plan(long)[0]["set"]
+    print("ok   cuts: a cut inside a clip is found, a flash is not; a long line leaves the wide for a close-up")
+
+
 def main():
+    check_cuts()
     # planning: words to seconds, long reads cut at sentence ends across the speaker's cameras, hexe's layout
     shots = N.plan(json.loads(json.dumps(SCRIPT)))
     assert [s["set"] for s in shots] == ["wide", "dan_cu", "sarah_cu", "two", "sarah_cu"], [s["set"] for s in shots]

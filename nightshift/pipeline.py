@@ -452,12 +452,56 @@ def step_videos(project, st, on_event):
 
 
 def step_check(project, st, on_event):
-    """Burned-in text: every take is checked before the cut; a shot with no clean take gets a new take with a new seed
-    (project.json qc.retakes, default 2). Flagged takes are never cut in while a clean one exists."""
+    """Burned-in text, and cuts inside a clip (project.json qc.cuts; on for news): every take is checked before the cut;
+    a shot with no clean take gets a new take with a new seed (qc.retakes, default 2). Flagged takes are never cut in
+    while a clean one exists."""
     from . import qc
     from . import takes as T
-    if not project.cfg.get("qc", {}).get("text", True):
+    qcfg = project.cfg.get("qc", {})
+    do_text, do_cuts = qcfg.get("text", True), qcfg.get("cuts", False)
+    if do_text and not qc.available():
+        on_event("WARN text check skipped: models/text_det.onnx missing (python scripts/get_models.py)")
+        do_text = False
+    if not (do_text or do_cuts):
         return []
+    res = project.load("review/qc.json", {}) or {}
+    retakes = int(qcfg.get("retakes", 2))
+    b = B.Builder(project)
+    for rnd in range(retakes + 1):
+        bad = []
+        for s in b.shots:
+            if s.get("dropped") or s["mode"] not in ("ff", "fflf", "lipsync", "t2v"):
+                continue
+            clips = project.renders("clips", f"{s['id']}_*.mp4")
+            for c in clips:
+                k = os.path.basename(c)
+                r = res.get(k) or {}
+                if do_text and "text" not in r:
+                    r.update(qc.burned_text(c))
+                    if r["text"]:
+                        on_event(f"text check: burned-in text in {k}")
+                if do_cuts and "cut" not in r:
+                    cut = qc.inner_cut(c)
+                    r.update(cut=cut["cut"], cut_frame=cut["frame"], jump=cut["jump"])
+                    if cut["cut"]:
+                        on_event(f"cut check: LTX cut to another shot inside {k} (frame {cut['frame']})")
+                r.setdefault("text", False)
+                res[k] = r
+            if clips and all(res[os.path.basename(c)].get("text") or res[os.path.basename(c)].get("cut") for c in clips):
+                bad.append(s)
+        project.save("review/qc.json", res)
+        if not bad or rnd == retakes:
+            break
+        on_event(f"check: new take for {', '.join(s['id'] for s in bad)}")
+        jobs = []
+        for s in bad:
+            jp = project.path("jobs", f"{s['id']}_video.json")
+            if os.path.exists(jp):
+                jobs += T.takes(project, jp, 1, base_seed=int(s["seed"]) + 7000 + 1000 * rnd, tag=f"q{rnd}")
+        _run_jobs(project, jobs, on_event)
+    if bad:
+        on_event(f"WARN still burned-in text or a cut in {', '.join(s['id'] for s in bad)} after {retakes} new take(s): look at them in the takes review")
+    return []
     if not qc.available():
         on_event("WARN text check skipped: models/text_det.onnx missing (python scripts/get_models.py)")
         return []

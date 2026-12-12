@@ -584,7 +584,7 @@ class Builder:
         if rewrite and wf.has("rewrite_system"):        # Dec 11 A/B: it turned a medium shot partly wide, and with a short
             wf.set("rewrite_system", wf.get("rewrite_system").rstrip() + "\n\n" + LTX_REWRITE_KEEP)   # prompt set dawn at sunset
         neg = {"ff": self.neg["ff"], "lipsync": self.neg["lipsync"]}.get(mode) or (self.neg["fflf_people"] if s.get("chars") else BIRDS)
-        wf.append("negative", neg)
+        wf.append("negative", neg + (", " + s["negative"] if s.get("negative") else ""))
         if s.get("arrive_frame") is not None:   # the end guide lands mid-shot (multiple of 8); free performance after
             wf.try_set("end_frame_idx", int(s["arrive_frame"]))
         if s.get("arrive_strength"):

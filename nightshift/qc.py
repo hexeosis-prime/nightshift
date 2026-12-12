@@ -3,6 +3,10 @@
 burned_text(clip)  LTX sometimes writes the sung words into the picture as subtitles. A small text detector (PP-OCRv3 DB,
                    OpenCV Zoo, Apache 2.0) looks at a few frames for subtitle-like text: a wide line of text that stays
                    on screen across several frames. Signs and textures in the scene rarely look like that.
+inner_cut(clip)    LTX sometimes cuts to another angle inside one clip (Dec 12 news test: a wide two-shot locked on the same
+                   first and last frame cut to an invented close-up after 2 frames and back at the end). A cut is a jump
+                   between two frames that stays: the mean change of a small grey copy is about 55 on a cut and under 5
+                   for talking and moving screens; a flash that comes back within 3 frames is not a cut.
 """
 import os
 
@@ -84,5 +88,30 @@ def burned_text(clip, n=6, min_frames=2, min_big_frames=4):
 
 
 def flagged(project):
-    """Clip file names the check found burned-in text in."""
-    return {k for k, v in (project.load("review/qc.json", {}) or {}).items() if v.get("text")}
+    """Clip file names the check found burned-in text or a cut inside."""
+    return {k for k, v in (project.load("review/qc.json", {}) or {}).items() if v.get("text") or v.get("cut")}
+
+
+def inner_cut(clip, jump=18.0):
+    """{"cut": bool, "frame": first frame after the cut or None, "jump": the biggest change between two frames}"""
+    import cv2
+    cap = cv2.VideoCapture(clip)
+    g = []
+    while True:
+        ok, im = cap.read()
+        if not ok:
+            break
+        g.append(cv2.resize(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (160, 96)).astype(np.int16))
+    cap.release()
+    best, at = 0.0, None
+    for i in range(1, len(g)):
+        d = float(np.mean(np.abs(g[i] - g[i - 1])))
+        if d > best:
+            best = d
+        if d > jump and at is None:
+            later, earlier = g[min(i + 3, len(g) - 1)], g[max(i - 4, 0)]
+            stays = float(np.mean(np.abs(later - g[i - 1]))) > jump * 0.6       # it stays changed after the jump
+            steady = float(np.mean(np.abs(g[i - 1] - earlier))) < jump * 0.6     # and the picture was steady before it
+            if stays and steady:                                                 # a cut, not a flash coming or going
+                at = i
+    return {"cut": at is not None, "frame": at, "jump": round(best, 1)}

@@ -51,6 +51,8 @@ open carries the theme.
 "say": the words in order; (parentheses) are acting beats between them, as the LTX 2.3 guide asks for speaking characters.
 A segment runs as long as its words take (about 2.6 words a second, a pause per beat); one over max_shot_seconds is cut at
 sentence ends into shots that move between the speaker's cameras (close-up, two-shot, close-up). "seconds" overrides.
+A line longer than 4.5 s planned on a wide set moves to the speaker's own close-up (in a wide, LTX cut to a close-up it
+made up), and the check step looks for cuts inside every clip and renders a new take when it finds one.
 """
 import json
 import os
@@ -113,6 +115,18 @@ def _cameras(script, seg):
     return [first] + others
 
 
+WIDE_MAX = 4.5         # longest line kept on a wide set (Dec 12: a 6.3 s line in the two-shot made LTX cut to a close-up)
+
+
+def _closer(script, who):
+    """The tightest set with only this anchor in it (close, then medium)."""
+    for fr in ("close", "medium"):
+        for k, v in script["sets"].items():
+            if v.get("framing") == fr and (v.get("who") or []) == [who]:
+                return k
+    return None
+
+
 def plan(script):
     """The shots of a script: [{id, set, speaker, parts, seconds, segment, lower_third (first shot of a segment)}]."""
     shots, n = [], 0
@@ -127,7 +141,10 @@ def plan(script):
         for gi, g in enumerate(groups):
             n += 1
             secs = float(seg["seconds"]) if seg.get("seconds") else max(MIN_SHOT, seconds_for(g)) if g else 4.0
-            shots.append({"id": f"n{n:02d}", "segment": si, "set": cams[gi % len(cams)], "speaker": seg.get("speaker"),
+            cam = cams[gi % len(cams)]
+            if seg.get("speaker") and g and secs > WIDE_MAX and script["sets"][cam].get("framing") == "wide":
+                cam = _closer(script, seg["speaker"]) or cam      # long lines in a wide: LTX cuts to a close-up of its own
+            shots.append({"id": f"n{n:02d}", "segment": si, "set": cam, "speaker": seg.get("speaker"),
                           "parts": g, "seconds": round(secs, 2), "screen": seg.get("screen"), "sfx": seg.get("sfx") if gi == 0 else None,
                           "action": seg.get("action"), "camera": seg.get("camera"),
                           "lower_third": seg.get("lower_third") if gi == 0 else None})
@@ -139,6 +156,7 @@ FRAMING = {"close": "close-up", "medium": "medium shot", "wide": "wide shot"}
 # Said several ways in the prompt, and in the negative prompt; speech_span() trims what still gets through.
 NO_MUSIC = ("There is no music anywhere in the shot: no theme, no jingle, no soundtrack, no background score, "
             "only the voices and the quiet room tone of the studio.")
+NEG_CUT = "close-up, cut to close-up, different camera angle, camera cut, zoom in"
 MUSICAL = re.compile(r"\b(music|musical|theme|sting|jingle|song|tune|melody|score|soundtrack|chord|fanfare)\b", re.I)
 NEG_MUSIC = ", music, background music, soundtrack, theme music, news jingle, song, singing, instrumental, drums, piano, synth"
 
@@ -199,6 +217,8 @@ def prompt(script, shot):
         out.append("A subtle whoosh plays as the graphics on the screen change.")
     if s.get("who") and cam == "static":
         out.append("The camera does not move: one continuous shot from the same position.")
+    if s.get("who") and s.get("framing") == "wide":
+        out.append("The shot stays wide from start to end: no close-up and no cut to another angle.")
     return " ".join(out)
 
 
@@ -259,6 +279,7 @@ def create(root, script, comfy_url=None, comfy_dir=None, mode="yolo", assets=Non
                       # a static camera is locked: the set picture as first AND last frame (hexe's way; Dec 11 test: an
                       # unlocked two-shot pushed in and redrew both anchors)
                       **({"locked": True} if s.get("who") and (sh.get("camera") or s.get("camera") or "static") == "static" else {}),
+                      **({"negative": NEG_CUT} if s.get("who") and s.get("framing") == "wide" else {}),
                       "seconds_plan": sh["seconds"], "takes": int(script.get("takes", 1))})
     p.save("shots.json", {"_readme": "Written by nightshift.news from news.json; edit news.json and run news_create again, "
                                      "or patch a shot's \"video\" here.", "shots": shots})
@@ -267,7 +288,7 @@ def create(root, script, comfy_url=None, comfy_dir=None, mode="yolo", assets=Non
     cfg.update({"kind": "news", "profile": "16:9", "aspect": "16:9", "mode": mode, "display_name": script.get("title"),
                 "ltx_prompt": "plain", "ltx_rewrite": False,      # the lines must reach LTX word for word
                 "grade": {"look": "none", "lifts": []}, "finish": {"chunk_seconds": 9.0, "halftone": None, "grain": 0},
-                "qc": {"text": False},                            # the set has words on it (KHEXX, LIVE NEWS): not burned-in text
+                "qc": {"text": False, "cuts": True},                            # the set has words on it (KHEXX, LIVE NEWS): not burned-in text
                 "overlay": {"enabled": True, "kind": "news"}, "sheets": {"approve": False}})
     p.save("project.json", cfg)
     p.log("news_create", shots=len(shots), seconds=round(sum(x["seconds"] for x in planned), 1))
