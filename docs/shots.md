@@ -19,6 +19,10 @@ The timeline step adds the timing fields (marked *resolved*) to `shots_resolved.
 | `split` | `{"framing": "medium", "setup": ..., "video": ...}` | when the slot runs longer than `timeline.split_seconds` (Studio sets it by tone: upbeat 4.5, builds 7, mellow 10), the timeline cuts it into shots `s08`, `s08b`, `s08c`, each its own render with a new seed; the pieces in between take these fields (Studio writes the other framing and a setup of its own) |
 | `split_quiet` | `{"framing": "medium", "setup": ..., "video": ...}` | for a lip-sync shot: a piece with no sung words in it (the instrumental after a line) becomes a moving `ff` shot with these fields |
 | `part_of` | *resolved* | on a split piece: the shot it came from |
+| `split` (a list) | `[{...}, {...}]` | the pieces go through the alternates in order; Studio gives the opening shot two (a detail of the place, then the singer arriving), so a long instrumental opening isn't one empty shot |
+| `compose` | `"seen from a low angle, looking up at her"` | set by Studio on a camera-facing shot (added to its action) so no more than two plain centered shots run back to back |
+| `light` | `"magenta and cyan stage lights from above and behind"` | where the light comes from in this shot; Studio sets each place's own, so a stage shot isn't lit like the warehouse before it |
+| `rewrite` | `true` | this shot's LTX prompt goes through the rewriter in the graph (project-wide: `"ltx_rewrite"`) |
 
 ## The first frame
 

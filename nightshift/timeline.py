@@ -40,7 +40,8 @@ def split(shots, most, snap=lambda t: t, lo=1.0, sung=None):
     for s in shots:
         out.append(s)
         n = int(-(-s.get("seconds", 0) // most)) if not s.get("dropped") else 1
-        if s["mode"] not in SPLIT_MODES or not s.get("chars") or n < 2:
+        splits = (s["mode"] in SPLIT_MODES and s.get("chars")) or (s["mode"] == "t2v" and s.get("split"))
+        if not splits or n < 2:
             continue
         t0, t1 = s["start"], s["start"] + s["seconds"]
         cuts = [t0]
@@ -52,7 +53,9 @@ def split(shots, most, snap=lambda t: t, lo=1.0, sung=None):
         alt, quiet = s.get("split") or {}, s.get("split_quiet")
         for k in range(1, n):
             piece = {kk: v for kk, v in s.items() if kk not in ("split", "split_quiet", "anchor", "anchor_note", "lead")}
-            if k % 2 == 1:
+            if isinstance(alt, list):                  # a list: the pieces go through the alternates in order
+                piece.update(alt[(k - 1) % len(alt)])
+            elif k % 2 == 1:
                 piece.update(alt)
             if s["mode"] == "lipsync" and quiet and sung and not sung(cuts[k], cuts[k + 1]):
                 piece.update(quiet, mode="ff")

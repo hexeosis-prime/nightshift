@@ -36,6 +36,10 @@ def main():
     assert [x["mode"] for x in out] == ["lipsync", "lipsync", "ff"] and out[2]["setup"] == s08["split_quiet"]["setup"]
     assert "no_lyric" not in out[2] and out[2]["framing"] == "medium"
     print("ok   a wordless piece of a singing slot becomes a moving shot")
+    intro = S.shots(["golden-warehouse"], S.DEFAULT_LYRICS, 8, ch, shot_seed=1, tone="upbeat", vertical=True)["shots"][0]
+    out = T.split([dict(intro, start=0.0, seconds=11.8)], 4.5)
+    assert [(x["id"], x["mode"], bool(x.get("chars"))) for x in out] == [("s01", "t2v", False), ("s01b", "t2v", False), ("s01c", "ff", True)]
+    print("ok   an 11.8 s opening: the place, a detail of it, the singer arriving")
     assert {t: S.TONES[t]["split_seconds"] for t in S.TONES} == {"upbeat": 4.5, "builds": 7.0, "mellow": 10.0}
 
     # song takes: the one that sings the sheet AND runs long enough wins over a clearer short one (Nov 21: 26.5 s of 40)

@@ -540,7 +540,8 @@ def watch(project, timeout_s=None, on_event=print):
                 j["status"], j["seconds"] = "done", r.get("seconds")
                 j["outputs"] = [project.rel(p) for p in project.collect(r["files"])]
                 on_event(f"done     {j['job']}  {r.get('seconds')} s  -> {', '.join(j['outputs']) or '(no files in project)'}")
-                project.log("done", job=j["job"], prompt_id=pid, seconds=r.get("seconds"), outputs=j["outputs"])
+                project.log("done", job=j["job"], prompt_id=pid, seconds=r.get("seconds"), outputs=j["outputs"],
+                            **({"texts": r["texts"]} if r.get("texts") else {}))     # e.g. the prompt the LTX rewriter wrote
             elif r["status"] == "error":
                 err = r.get("error") or {}
                 j["status"], j["error"] = "failed", err

@@ -18,6 +18,23 @@ def main():
             r = B.Builder(p).run("stills")
             assert r["written"] and not r["skipped"], (scenes, model, r)
             print(f"ok {model} {'+'.join(scenes)}: {len(r['written'])} stills")
+            if model == "flux3" and len(scenes) == 3:
+                # Dec 11: the LTX prompt as the LTX 2.3 guide lays it out; each place's own light in its shots' frames
+                b = B.Builder(p)
+                s = next(x for x in b.shots if x["mode"] == "lipsync")
+                txt = b.ltx_text(s, 169)
+                assert txt.startswith("A vertical ") and "The light comes from" in txt and txt.rstrip().endswith("close and clear."), txt
+                assert "phrase after phrase" in txt                     # a 7 s clip gets a further beat
+                for x in b.shots:
+                    if x.get("chars") and x.get("light") and x["mode"] in ("lipsync", "ff"):
+                        assert b.light_for(x) == x["light"]
+                print("ok   structured LTX prompt:", txt[:160], "...")
+                from nightshift import workflows as W
+                for on in (False, True):
+                    w = W.Workflow.load("vid_ltx"); w.set("use_prompt_rewrite", on)
+                    has = any(v["class_type"] == "TextGenerateLTX2Prompt" for v in w.resolved().values())
+                    assert has == on, (on, has)
+                print("ok   LTX rewriter: in the job only when ltx_rewrite is on")
     print("studio build ok")
 
 

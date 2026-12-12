@@ -36,6 +36,33 @@ def main():
     assert S.overlay_cfg(S.DEFAULT_LYRICS, None, True)["style"]["title"] == ""
     assert S.overlay_cfg(S.DEFAULT_LYRICS, "Night knows", True)["style"]["title"] == "NIGHT KNOWS"
     print("ok   HUD title: empty unless given")
+    # Dec 11 (anti-prog-01): a duet's female lines go to the woman ("male" is inside "female")
+    w, m = S.character({"noun": "woman", "look": "a"}), S.character({"noun": "man", "look": "b"})
+    _, own = S.tag_duet("[Chorus - Female Singer]\nA\n[Verse 1 - Male Rapper]\nB\n[Bridge - Male Singer]\nC\n[Outro]\nD", w, m)
+    assert own == {0: "lead", 1: "partner", 2: "partner", 3: "partner"}, own      # untagged sections alternate
+    print("ok   duet: the female singer's lines are the woman's")
+    # headwear stays on in close-ups
+    c = S.character({"noun": "man", "look": "x", "outfit": "faded black tee, black jeans, silver chain necklace, black knit beanie"})
+    assert "beanie" in c["outfit"]["close"] and "chain" in c["outfit"]["close"] and "jeans" not in c["outfit"]["close"], c["outfit"]
+    assert S.character({"noun": "woman", "look": "x", "outfit": "a grey hoodie, jeans"})["outfit"]["close"] == "a grey hoodie"
+    print("ok   close-up outfit keeps what is worn on the head and face")
+    # each place its own light; cutaways; composition; the long opening splits into place, detail, arrival
+    three = S.shots(["golden-warehouse", "neon-stage", "rain-tavern"], S.DEFAULT_LYRICS, 24, ch, shot_seed=4, tone="upbeat",
+                    vertical=True)["shots"]
+    lights = {s["light"] for s in three if s.get("light")}
+    assert len(lights) == 3 and all("magenta" in s["light"] for s in three if (s.get("style") or "").startswith("cinematic concert"))
+    cuts = [s for s in three if s.get("setup") == "cutaway"]
+    assert cuts and all(s["mode"] == "t2v" and not s["chars"] for s in cuts), [s["id"] for s in cuts]
+    assert all(a.get("setup") != b.get("setup") for a, b in zip(three, three[1:]) if a.get("setup"))
+    run = 0
+    for s in three:
+        if not s.get("chars"):
+            continue
+        run = run + 1 if s.get("setup") in S.FACING and not s.get("compose") else 0
+        assert run <= 2, s["id"]
+    assert any(s.get("compose") for s in three)
+    assert [x["mode"] for x in three[0]["split"]] == ["t2v", "ff"] and three[0]["split"][1]["chars"] == ["lead"]
+    print("ok   variety: a light per place, cutaways, no repeats, at most two plain centered shots in a row, a split opening")
     print("studio ok")
 
 

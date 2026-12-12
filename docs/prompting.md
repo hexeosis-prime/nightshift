@@ -24,8 +24,16 @@ The short version. The full guides, built from hexe's Nov 18 prompting guides an
 
 ## LTX 2.3 (video)
 
-- **Screenplay order, one continuous moment:** genre, location, who (as `{lead}`), what they do in order, framing and
-  camera behavior, light, how it settles, sound last.
+- **The LTX 2.3 guide's six parts, one flowing present-tense paragraph** (ltx.io prompt guide, Dec 11): the shot (scale
+  and genre), the scene (light, palette, texture, atmosphere), the action as a sequence, the character (age, hair,
+  clothes, emotion shown by the body, never named), the camera (how and when it moves, and how the subject looks after),
+  the audio last. With a first frame, describe the motion and leave out what the frame already shows. Longer clips need
+  longer prompts, about one action per 2-3 seconds, or LTX rushes the action. Studio projects lay prompts out this way
+  (`"ltx_prompt": "structured"`, `build.ltx_text`): shot, the setup's motion prompt, the light, a further beat for clips
+  over 6 s, the audio.
+- **hexe's LTX rewriter** (vid_ltx, Dec 11, `ns_use_prompt_rewrite`): the LTX text encoder reads the first frame and the
+  prompt and writes the caption, with a system prompt from the same guide. Off unless `"ltx_rewrite": true` in
+  project.json (or `"rewrite": true` on a shot); what it wrote is kept in log.jsonl (`texts`).
 - **Always say the shot size and what the camera does**, including "locked off". A real lock-off needs the same image as
   first and last frame.
 - **LTX invents whatever enters the frame later**: a hand coming into view holds a microphone, a pan finds a wall that

@@ -260,13 +260,22 @@ class Workflow:
                 del g[nid]
                 changed = True
         out = lambda c: c in self.OUTPUT_CLASSES or c.startswith(("Save", "Preview")) or "VideoCombine" in c
-        keep, todo = set(), [n for n, v in g.items() if out(v["class_type"])]
+        preview = lambda c: c.startswith("Preview")
+        roots = [n for n, v in g.items() if out(v["class_type"]) and not preview(v["class_type"])]
+        roots = roots or [n for n, v in g.items() if out(v["class_type"])]
+        keep, todo = set(), list(roots)
         while todo:
             n = todo.pop()
             if n in keep or n not in g:
                 continue
             keep.add(n)
             todo += [v[0] for v in g[n]["inputs"].values() if isinstance(v, list) and len(v) == 2 and isinstance(v[0], str)]
+        # a preview stays only when what it shows is computed anyway (Dec 11: the rewritten-prompt preview kept the LTX
+        # rewriter running with ns_use_prompt_rewrite off)
+        for n, v in g.items():
+            ins = [x[0] for x in v["inputs"].values() if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str)]
+            if preview(v["class_type"]) and n not in keep and ins and all(i in keep for i in ins):
+                keep.add(n)
         return {n: v for n, v in g.items() if n in keep} if keep else g
 
     # ---- io -------------------------------------------------------------------------------

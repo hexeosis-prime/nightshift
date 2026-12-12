@@ -27,8 +27,10 @@ SCENES = {
         "label": "Night Avenue",
         "blurb": "Sodium lamps, wet asphalt, a rooftop over the city. The first video's look.",
         "switches": {"bad_photo": False, "pro_photo": True, "indoor": False, "daytime": False, "atmosphere": True},
+        "light": "sodium street lamps and neon signs from the side, wet reflections on the ground, deep shadows between the lamps",
         "style": "cinematic 35mm film photograph at night, sodium street light and neon spill, wet reflections, light mist",
         "grade": "A2_portra_dusk_plus",
+        "details": ["rain dripping from the edge of a flickering neon sign", "a puddle on the asphalt rippling with reflected red and blue light", "steam drifting up from a street grate under a street lamp"],
         "places": [
             "a long empty avenue in a city at night, wet asphalt reflecting sodium street lamps and shop signs with no readable text, light mist",
             "the flat gravel rooftop of an old brick building at night, water tanks, the city skyline glowing behind under low clouds",
@@ -42,8 +44,10 @@ SCENES = {
         "label": "Desert Highway",
         "blurb": "Golden hour on a two-lane road, a motel sign, heat shimmer.",
         "switches": {"bad_photo": False, "pro_photo": True, "indoor": False, "daytime": True, "atmosphere": True},
+        "light": "the low golden sun from one side, long warm shadows and a hazy bright sky",
         "style": "cinematic 35mm photograph at golden hour, low warm sun, long shadows, heat shimmer, dusty air",
         "grade": "C_faded_pastel",
+        "details": ["heat shimmer rising off cracked asphalt and a faded yellow line", "dry grass and dust blowing against a rusted roadside post", "the low sun flaring through the dusty window of an empty diner"],
         "places": [
             "the shoulder of an empty two-lane desert highway at golden hour, cracked asphalt, sagebrush, distant mountains",
             "the gravel lot of a small roadside motel at golden hour, a tall motel sign with no readable text, a vintage car",
@@ -57,8 +61,10 @@ SCENES = {
         "label": "Neon Stage",
         "blurb": "A dark performance space, haze and colored light, a mirrored back wall.",
         "switches": {"bad_photo": False, "pro_photo": True, "indoor": True, "daytime": False, "atmosphere": True},
+        "light": "magenta and cyan stage lights from above and behind, cutting through haze, deep shadows between the beams",
         "style": "cinematic concert photograph, deep magenta and cyan stage light, haze beams, glossy black floor reflections",
         "grade": "B_cinestill_night",
+        "details": ["beams of magenta light sweeping through thick haze above the stage", "a glossy black floor reflecting slow-moving cyan lights", "a row of stage lights flaring on one by one in the haze"],
         "places": [
             "a dark empty performance stage, magenta and cyan light beams cutting through haze, a glossy black floor",
             "a long corridor backstage lit by a single red bulb, concrete walls, cables on the floor",
@@ -72,8 +78,10 @@ SCENES = {
         "label": "Seaside Dawn",
         "blurb": "Blue hour on an empty beach, a wooden pier, soft wind.",
         "switches": {"bad_photo": False, "pro_photo": True, "indoor": False, "daytime": True, "atmosphere": True},
+        "light": "the soft cool light of the sky before sunrise, a faint pink glow on the horizon behind",
         "style": "soft cinematic photograph at blue hour before dawn, cool pastel light, sea mist, gentle wind",
         "grade": "A_portra_dusk",
+        "details": ["foam from a small wave sliding up the wet sand", "beach grass swaying in the wind on a dune", "sea mist drifting past a weathered wooden post"],
         "places": [
             "an empty sandy beach at blue hour before dawn, calm waves, sea mist, a pale pink horizon",
             "a long weathered wooden pier over the sea at dawn, wet planks, gulls in the distance",
@@ -87,8 +95,10 @@ SCENES = {
         "label": "Rain Tavern",
         "blurb": "A dim old bar on a rainy night, practical lamps, warm skin tones.",
         "switches": {"bad_photo": False, "pro_photo": True, "indoor": True, "daytime": False, "atmosphere": True},
+        "light": "warm tungsten lamps and wall sconces close by, amber pools of light, cool blue night through rain-streaked windows",
         "style": "cinematic 35mm film photograph in a dim tavern at night, warm tungsten practical lamps, soft amber skin tones, rain on the windows",
         "grade": "A_portra_dusk",
+        "details": ["rain running down a window pane, warm lamplight blurred behind it", "an empty glass on the wooden bar catching the lamplight", "a wall sconce flickering above a worn red leather booth"],
         "places": [
             "a long wooden bar in a dim old tavern at night, brass taps, small warm table lamps, rain streaking the front windows",
             "a corner booth with worn red leather seats under a low hanging lamp, rain-blurred street lights through the glass",
@@ -102,8 +112,10 @@ SCENES = {
         "label": "Golden Warehouse",
         "blurb": "Golden hour in an empty factory: tall windows, dust in the light beams.",
         "switches": {"bad_photo": False, "pro_photo": True, "indoor": True, "daytime": True, "atmosphere": True},
+        "light": "low golden sun through tall industrial windows from one side, dusty beams of light, warm highlights and deep shadows",
         "style": "cinematic 35mm photograph in an industrial space at golden hour, low sun through tall windows, dust in the light beams, warm highlights",
         "grade": "A2_portra_dusk_plus",
+        "details": ["dust drifting slowly through a beam of golden sunlight", "a hanging chain swaying slightly against an old brick wall", "sunlight crawling across a worn concrete floor"],
         "places": [
             "the empty floor of an old brick warehouse at golden hour, long beams of sun through tall factory windows, dust floating",
             "a steel mezzanine walkway in the warehouse, rivets and railings, the low sun flaring through grimy glass",
@@ -117,8 +129,10 @@ SCENES = {
         "label": "Cathedral Light",
         "blurb": "A vast stone hall, shafts of light through tall windows, slow camera moves.",
         "switches": {"bad_photo": False, "pro_photo": True, "indoor": True, "daytime": True, "atmosphere": True},
+        "light": "shafts of daylight through tall arched windows high to one side, cool stone falling into shadow",
         "style": "cinematic photograph in a vast old stone hall, volumetric shafts of daylight through tall arched windows, soft haze, cool stone and warm light",
         "grade": "C_faded_pastel",
+        "details": ["a shaft of daylight cutting through haze between stone columns", "candle flames flickering on an iron stand", "dust drifting past a tall arched window"],
         "places": [
             "the long central aisle of a vast empty stone hall, shafts of light through tall arched windows, haze in the air",
             "the foot of a wide stone staircase under high vaulted ceilings, a single beam of light falling across the steps",
@@ -132,8 +146,10 @@ SCENES = {
         "label": "Snow Motel",
         "blurb": "A roadside motel in falling snow, fluorescent lot lights, glowing curtains.",
         "switches": {"bad_photo": False, "pro_photo": True, "indoor": False, "daytime": False, "atmosphere": True},
+        "light": "cold fluorescent lot lights overhead, the warm glow of curtained motel windows nearby, blue night all around",
         "style": "cinematic 35mm film photograph at night in falling snow, cold blue night, buzzing fluorescent lot lights, warm curtains glowing in motel windows",
         "grade": "B_cinestill_night",
+        "details": ["snow falling through the glow of a buzzing fluorescent light", "frost creeping across a car windshield in the parking lot", "snow settling on the railing of an outdoor walkway"],
         "places": [
             "the snowy parking lot of a small roadside motel at night, fluorescent lights, a row of doors with curtains glowing warm",
             "the outdoor walkway of the motel's second floor at night, snow drifting past the railing, an ice machine humming",
@@ -147,9 +163,11 @@ SCENES = {
         "label": "Living Room",
         "blurb": "A suburban ranch house at night: dim lamps, modern art, Los Angeles under dark clouds outside.",
         "switches": {"bad_photo": False, "pro_photo": True, "indoor": True, "daytime": False, "atmosphere": True},
+        "light": "a single warm table lamp and the cool flicker of a television, dark corners",
         "style": "photographic living room in a suburban ranch style home at night, dim lighting, dark corners and shadows, "
                  "Portra film look, low warm lamp light, 50mm lens look, shallow depth of field",
         "grade": "A2_portra_dusk_plus",
+        "details": ["a table lamp glowing beside a half-empty glass", "the blue flicker of a television across the couch cushions", "curtains moving slightly at a dark window"],
         "places": [
             "a living room in a suburban ranch style home at night, dim lighting, dark corners, shadows, a beige fabric couch with "
             "square pillows, a coffee table, potted plants, modern art paintings on the wall, a sisal rug",
@@ -257,7 +275,7 @@ BANK = {
     ],
     ("lipsync", "medium"): [
         ("slow arc", "singing with feeling, one hand moving with the music, 50mm lens", "open, singing",
-         "Medium shot of {lead} singing with feeling, body swaying to the beat, one hand rising and opening with the melody. The camera arcs slowly around {pr}, steady.", "medium"),
+         "Medium shot of {lead} singing, eyes closing on the long notes, body swaying to the beat, one hand rising and opening with the melody. The camera arcs slowly around {pr}, steady.", "medium"),
         ("walk and sing", "singing while walking toward the camera, 50mm lens", "open, singing",
          "Medium shot of {lead} singing while walking toward the camera with an easy rhythm in {po} step, arms moving loosely. The camera dollies backward ahead of {pr}, steady.", "medium"),
         ("hand to chest", "singing, one hand pressed to the chest, 50mm lens", "heartfelt, singing",
@@ -277,7 +295,7 @@ BANK = {
         ("walk toward", "walking slowly toward the camera, arms loose, looking past the lens, 35mm lens", "restless, searching",
          "Medium shot of {lead} walking toward the camera, arms loose, glancing around and then into the lens. The camera tracks backward in front of {pr}, steady.", "medium"),
         ("side track", "walking through the scene from left to right, looking ahead, 35mm lens", "focused, moving on",
-         "Medium shot of {lead} walking through the scene, running a hand through {po} hair. The camera tracks alongside {pr} at walking pace.", "medium"),
+         "Medium shot of {lead} walking through the scene, glancing to the side and then ahead. The camera tracks alongside {pr} at walking pace.", "medium"),
         ("follow from behind", "walking away from the camera, seen from behind, head turned a little to one side, 35mm lens", "determined",
          "The camera follows close behind {lead} at shoulder height through the scene; halfway, a turn to look back over {po} shoulder. Smooth and steady.", "medium"),
         ("groove", "dancing loosely to the beat, shoulders moving, 35mm lens", "joyful, lost in the music",
@@ -314,8 +332,10 @@ class _Deck:
     def __init__(self, seed):
         self.rng, self.decks, self.last = random.Random(seed), {}, {}
 
-    def draw(self, key, energies=None):
-        fits = lambda i: not energies or BANK[key][i][4] in energies
+    def draw(self, key, energies=None, avoid=None):
+        if avoid and sum(1 for b in BANK[key] if b[0] != avoid and (not energies or b[4] in energies)) == 0:
+            avoid = None
+        fits = lambda i: (not energies or BANK[key][i][4] in energies) and BANK[key][i][0] != avoid
         if not any(fits(i) for i in range(len(BANK[key]))):
             energies = None                                       # nothing of that energy here: any setup
         deck = self.decks.get(key) or []
@@ -351,6 +371,13 @@ def pick_anchors(lines, n):
     return [lines[int(i * step)] for i in range(n)]
 
 
+# Worn on the head or face: kept in the close-up outfit too. Dec 11, anti-prog-01: the close-ups said only "faded black
+# t-shirt", the medium shots "... black knit beanie", so his head was shaved in one shot and covered in the next.
+HEADWEAR = re.compile(r"\b(beanie|hat|cap|beret|hood(?!ie)|headband|bandana|headscarf|scarf|turban|hijab|crown|tiara|helmet|"
+                      r"glasses|sunglasses|shades|goggles|visor|mask|earrings?|nose ring|piercing|necklace|chain|choker|"
+                      r"veil|wig|headphones)\b", re.I)
+
+
 def character(form_char):
     noun = (form_char.get("noun") or "woman").strip().lower()
     if noun not in ("woman", "man", "person"):
@@ -365,16 +392,20 @@ def character(form_char):
     look = re.sub(r"^(a|an) ", "", look)
     outfit = (form_char.get("outfit") or "").strip().rstrip(".") or "a plain charcoal crew-neck sweater, dark wide-leg trousers"
     top = outfit.split(",")[0].strip()
+    head = [p.strip() for p in outfit.split(",")[1:] if HEADWEAR.search(p)]
+    close = ", ".join([top] + head)       # what the camera sees in a close-up: the top AND anything on the head or face
     shoes = (form_char.get("shoes") or "").strip() or "white canvas sneakers"
-    hair = next((p.strip() for p in look.split(",") if "hair" in p), "")
+    hair = next((p.strip() for p in look.split(",") if re.search(r"\b(hair|head|bald|braids|dreadlocks|locs|buzz ?cut|mohawk|afro)\b", p)), "")
     c = {
         "name": form_char.get("name") or "Lead",
         "noun": noun, "pronoun": pron[0], "possessive": pron[2],
         "count": {"female": 1 if noun == "woman" else 0, "male": 1 if noun == "man" else 0},
         "person": look + ", clear healthy skin",
-        "outfit": {"close": top, "medium": outfit, "wide": f"{outfit}, {shoes}"},
+        "outfit": {"close": close, "medium": outfit, "wide": f"{outfit}, {shoes}"},
         "never": (form_char.get("never") or "logos, readable text on clothing, heavy makeup, airbrushed plastic skin").strip(),
-        "video_name": f"the {noun}" + (f" with {hair}" if hair else "") + f" in {top}",
+        # the name LTX gets in every shot: hair (or head) and what is worn on the head, then the top (Dec 11: "the man in
+        # black tee" for a man with a shaved head and a beanie)
+        "video_name": f"the {noun}" + (f" with {hair}" if hair else "") + f" in {', '.join(head + [top]) if head else top}",
         "signature": hair,
         "reference": None,
         "edit_extra": f"{pron[2]} skin is clear and healthy.".capitalize(),
@@ -413,6 +444,12 @@ def tag_sections(lyrics):
     return "\n\n".join(out)
 
 
+def _names(label, text):
+    """Whole-word match: "male" must not match inside "female" (Dec 11: anti-prog-01's woman never sang, every chorus line
+    went to the male rapper)."""
+    return bool(re.search(r"(?<![a-z])" + re.escape(label.lower()) + r"(?![a-z])", text.lower()))
+
+
 def tag_duet(lyrics, ch, ch2):
     """Name a singer in every section tag (alternating, starting with the lead) unless the tags already name one.
     Returns (tagged lyrics, {lyric line index: "lead" | "partner"})."""
@@ -424,7 +461,8 @@ def tag_duet(lyrics, ch, ch2):
             name, _, tag_singer = t[1:-1].partition(" - ")
             if tag_singer:
                 low = tag_singer.lower()
-                who = "partner" if (v2.lower() in low or (v2 != v1 and v2.split()[0].lower() in low)) else "lead"
+                who = "partner" if _names(v2, low) and not _names(v1, low) else "lead" if _names(v1, low) else \
+                      ("partner" if _names(v2.split()[0], low) else "lead")
             else:
                 who = "lead" if k % 2 == 0 else "partner"
                 t = f"[{name.strip()} - {v1 if who == 'lead' else v2}]"
@@ -443,10 +481,48 @@ def tag_duet(lyrics, ch, ch2):
 ALT_FRAMING = {("lipsync", "close"): "medium", ("lipsync", "medium"): "close", ("ff", "medium"): "medium", ("ff", "wide"): "medium"}
 
 
-def _dress(deck, mode, framing, energies, who, c, tone):
-    """A setup from the bank for one shot: its name, the still's action and expression, and the motion prompt."""
+# Setups where the performer faces the lens. Dec 11, anti-prog-01 (9:16, 48 shots): nearly every shot was the singer
+# centered and facing the camera. A camera-facing shot gets a composition of its own, so no more than two in a row are
+# plain centered; the rest sit on a third, or are seen from low or slightly above.
+FACING = {"handheld drift", "slow push in", "eyes closed", "bright to camera", "big note", "slow arc", "walk and sing",
+          "hand to chest", "half orbit", "backlit rim", "dance and sing", "point to camera", "walk toward", "slow turn", "arms open"}
+COMPOSE = ["framed off-center on the left third of the frame, the place open beside {pr}",
+           "seen from a low angle, looking up at {pr}",
+           "framed off-center on the right third of the frame, the place open beside {pr}",
+           "seen from slightly above, looking down at {pr}"]
+
+
+def _compose(out, rng):
+    """Give camera-facing character shots a composition so at most two plain centered ones run back to back."""
+    run, k = 0, rng.randrange(len(COMPOSE))
+    for s in out:
+        if not s.get("chars"):
+            continue
+        if s.get("setup") not in FACING:
+            run = 0
+            continue
+        if run < 2 and rng.random() < 0.5:
+            run += 1
+            continue
+        obj = s.get("_obj", "them")
+        s["compose"] = COMPOSE[k % len(COMPOSE)].replace("{pr}", obj)
+        s["action"] = f'{s["action"]}, {s["compose"]}'
+        alt = s.get("split")
+        if alt:                                              # the cut-to piece takes the next composition along
+            alt["action"] = f'{alt["action"]}, {COMPOSE[(k + 1) % len(COMPOSE)].replace("{pr}", obj)}'
+        k += 1
+        run = 0
+
+
+def obj_of(c):
+    return {"she": "her", "he": "him"}.get((c or {}).get("pronoun"), "them")
+
+
+def _dress(deck, mode, framing, energies, who, c, tone, avoid=None):
+    """A setup from the bank for one shot: its name, the still's action and expression, and the motion prompt. avoid: the
+    setup just before it (never the same move twice in a row, whatever bank it came from)."""
     key = (mode, framing) if (mode, framing) in BANK else ("ff", "wide")
-    setup, act, expr, video = deck.draw(key, energies)
+    setup, act, expr, video = deck.draw(key, energies, avoid)
     if mode in ("lipsync", "ff") and framing != "wide":
         # Said positively, in the still and the motion: a singer's closed fist becomes a microphone (Nov 20 upbeat run, s04:
         # empty fists in the first frame, a microphone by the third second, though the prompt said "Nothing in her hands"
@@ -472,6 +548,8 @@ def shots(scene, lyrics, n_shots, ch=None, seed0=1000, ch2=None, owner=None, sho
     owner = owner or {}
     n_ff = 0
     pattern = [PATTERN[0]] + [PATTERN[1 + (i % 6)] for i in range(n_shots - 2)] + [PATTERN[-1]]
+    # every sixth body shot is a cutaway: a close detail of the place, no person (Dec 11: 48 shots of the singer)
+    pattern = [("cut", "close", i // 6, False, False) if 0 < i < len(pattern) - 1 and i % 6 == 0 else p for i, p in enumerate(pattern)]
     sung = [i for i, p in enumerate(pattern) if p[4]]
     anchors = pick_anchors(lines, len(sung))
     shot_seed = random.randrange(1, 10 ** 6) if shot_seed is None else int(shot_seed)
@@ -482,10 +560,26 @@ def shots(scene, lyrics, n_shots, ch=None, seed0=1000, ch2=None, owner=None, sho
         section = "intro" if i == 0 else "outro" if i == len(pattern) - 1 else "body"
         s = {"id": sid, "section": section, "world": "real", "mode": mode, "framing": framing, "seed": seed0 + i + 1}
         sc = scs[min(len(scs) - 1, i * len(scs) // len(pattern))]       # the place block this shot is in
-        if len(scs) > 1:
-            s.update(style=sc["style"], switches=dict(sc["switches"]))
-        if mode == "t2v":
+        if len(scs) > 1:            # each place its own look AND light (Dec 11: the stage and tavern shots of anti-prog-01
+            s.update(style=sc["style"], switches=dict(sc["switches"]))   # were lit by the warehouse's daylight and looked like it)
+            if sc.get("light"):
+                s["light"] = sc["light"]
+        if mode == "cut":
+            det = (sc.get("details") or [sc["places"][0]])
+            d = det[place % len(det)]
+            s.update(mode="t2v", framing="close", chars=[], setup="cutaway",
+                     video=f"Close detail shot of {d}. The camera drifts slowly closer, shallow depth of field, the light of "
+                           f"the place on it." + (" Everything moves slowly and gently." if tone == "mellow" else ""))
+        elif mode == "t2v":
             s.update(chars=[], video=sc["establish"])
+            # a long instrumental opening is cut (timeline.split) into the place, a detail of it, and the singer arriving
+            # (Dec 11, anti-prog-01: 11.8 s of empty warehouse)
+            det = (sc.get("details") or [sc["places"][0]])[0]
+            arrive = dict(_dress(deck, "ff", "medium", tone_energy(tone, 1, 3), "lead", ch, tone), framing="medium", mode="ff",
+                          chars=["lead"], still="edit", wording="C", location=sc["places"][0])
+            s["split"] = [{"mode": "t2v", "framing": "close", "setup": "cutaway",
+                           "video": f"Close detail shot of {det}. The camera drifts slowly closer, shallow depth of field."},
+                          arrive]
         elif mode == "fflf":
             s.update(chars=[], fit=True, action="", location=sc["places"][place] + ", completely empty",
                      video=f"A wide shot of the empty place where the video began: {sc['places'][place]}. The camera glides slowly "
@@ -507,10 +601,10 @@ def shots(scene, lyrics, n_shots, ch=None, seed0=1000, ch2=None, owner=None, sho
                 s["framing"] = framing = "medium"
             c = ch2 if who == "partner" else ch
             energies = tone_energy(tone, i, len(pattern))
-            s.update(_dress(deck, mode, framing, energies, who, c, tone))
+            s.update(_dress(deck, mode, framing, energies, who, c, tone, avoid=(out[-1].get("setup") if out else None)))
             if mode == "lipsync":
                 s["no_lyric"] = True                 # quoted lyrics can burn in as subtitles; the song audio drives the mouth
-            s.update(chars=[who], still="edit", wording="C", location=sc["places"][place])
+            s.update(chars=[who], still="edit", wording="C", location=sc["places"][place], _obj=obj_of(c))
             alt = ALT_FRAMING.get((mode, framing))
             if alt:                                  # the second half of a long slot cuts to another framing (timeline.split)
                 s["split"] = dict(_dress(deck, mode, alt, energies, who, c, tone), framing=alt)
@@ -522,6 +616,9 @@ def shots(scene, lyrics, n_shots, ch=None, seed0=1000, ch2=None, owner=None, sho
                 s["video"] = (f"Wide shot of {{{who}}} and {{{other}}} together, a few steps apart, the wind moving their hair. "
                               f"The camera pushes in slowly.")
         out.append(s)
+    _compose(out, random.Random(shot_seed + 7))
+    for s in out:
+        s.pop("_obj", None)
     return {"_tone": tone or DEFAULT_TONE, "_readme": "Written by Nightshift Studio from a scene preset and the shot bank (studio.BANK; \"setup\" names the one "
                        "each shot drew). Song-agnostic: lip-sync shots start on the lyric line in \"anchor\". Edit freely; fields: "
                        "docs/shots.md.", "_shot_seed": shot_seed, "shots": out}
@@ -585,6 +682,8 @@ def custom_scene(place, daytime=False, indoor=False):
         "label": "Custom", "blurb": place,
         "switches": {"bad_photo": False, "pro_photo": True, "indoor": bool(indoor), "daytime": bool(daytime), "atmosphere": True},
         "style": f"cinematic 35mm film photograph, {light}, natural color, gentle atmosphere",
+        "light": ("soft daylight from one side" if daytime else "the practical lights of the place, warm pools with deep shadows"),
+        "details": [f"light moving across a surface in {place}", f"a small detail of {place}, softly out of focus behind"],
         "grade": "A2_portra_dusk_plus",
         "places": [place, f"{place}, seen from a different angle", f"{place}, a quieter corner of it"],
         "establish": f"Wide establishing shot of {place}, no people. Slow, smooth cinematic camera move.",
@@ -652,7 +751,7 @@ def create(root, form):
         "_readme": "Written by Nightshift Studio. Who is in the video and what never changes; identity words are copied by the "
                    "builder into every job.",
         "characters": {"lead": ch, **({"partner": ch2} if ch2 else {})},
-        "worlds": {"real": {"still_model": "flux", "switches": sc["switches"], "style": sc["style"]}},
+        "worlds": {"real": {"still_model": "flux", "switches": sc["switches"], "style": sc["style"], "light": sc.get("light")}},
         "default_world": "real",
         "location": sc["places"][0],
         "never_common": "text, letters, watermarks, logos",
@@ -682,6 +781,7 @@ def create(root, form):
         "display_name": (form.get("display_name") or "").strip()[:80] or None, "tone": tone,
         "timeline": dict(cfg.get("timeline") or {}, split_seconds=TONES[tone]["split_seconds"]),
         "song_seeds": [101, 202, 303],     # Checkpoint Mode offers 3 of everything (plan, Phase 2); "new options" makes 3 more
+        "ltx_prompt": "structured",        # LTX prompts laid out as the LTX 2.3 guide asks (build.ltx_text, Dec 11)
         "auto_pass_minutes": 60,           # a checkpoint left alone this long carries on with the top picks (Intervene: go back)
         **({"identity_candidates": 3} if (form.get("mode") or "director") != "yolo" else {}),
         "sheets": {"candidates": 3, "approve": form.get("approve_looks", False) is True,   # hands-off never pauses; director mode stops for the look anyway

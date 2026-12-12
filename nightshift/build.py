@@ -477,15 +477,44 @@ class Builder:
         return self.save(wf, f"{s['id']}_edit.json", {"kind": "edit", "shot": s["id"], "seed": s["seed"], "label": "edit"})
 
     # ---- videos -------------------------------------------------------------------------------
-    def sung(self, s):
+    def sung(self, s, n=None):
         if not s.get("lyric") or s.get("no_lyric"):   # quoting the words burned subtitles into some shots: no_lyric turns it off
-            return self.names(s["video"], s)
+            return self.ltx_text(s, n or self.frames(s))
         c = self.char(s["chars"][0]) if s.get("chars") else {"noun": "woman"}
         verb, gerund, style = (c.get("voice") or {}).get("verb"), (c.get("voice") or {}).get("gerund"), (c.get("voice") or {}).get("style")
         dv, dg, ds = VOICES.get(c["noun"], VOICES["woman"])
         verb, gerund, style = verb or dv, gerund or dg, style or ds
         who = c["noun"]
         return f'{self.names(s["video"], s)} The {who} {verb} the lyric words "{s["lyric"]}"\n\n([{who}], [{gerund}]): "{s["lyric"]}", {style}\n'
+
+    SHOT_NAME = {"close": "close-up", "medium": "medium shot", "wide": "wide shot"}
+
+    def ltx_text(self, s, n):
+        """The LTX prompt laid out as the LTX 2.3 guide asks (Dec 11): one flowing present-tense paragraph with the shot,
+        the action with the character and the camera (the shot's own motion prompt), the light, a further beat when the
+        clip runs long (a short prompt for a long clip makes LTX rush the action), and the audio last. The first frame
+        already shows the place and the person, so the place is not described again."""
+        base = self.names(s["video"], s).strip()
+        if self.p.cfg.get("ltx_prompt") != "structured":
+            return base
+        aspect = "vertical " if self.p.cfg.get("aspect") == "9:16" else ""
+        shot = self.SHOT_NAME.get(s.get("framing"), "shot")
+        parts = [f"A {aspect}{shot} from a cinematic music video.", base.rstrip(".") + "."]
+        light = self.light_for(s).rstrip(".") if s.get("chars") or s["mode"] != "t2v" else ""   # an establishing shot has no
+        if light:                                                                           # frame: its prompt sets the light
+            parts.append(f"The light comes from {light}, and it stays that way through the shot.")
+        c = self.char(s["chars"][0]) if s.get("chars") else None
+        secs = (n - 1) / self.fps
+        if c and secs > 6:
+            pron = c["pronoun"].capitalize()
+            parts.append(f"{pron} sings phrase after phrase, breathing between the lines, head and eyes moving with each phrase."
+                         if s["mode"] == "lipsync" else
+                         f"{pron} keeps moving at the same easy pace as the camera carries on with the same move.")
+        if s["mode"] == "lipsync" and c:
+            parts.append(f"The audio is {c['possessive']} voice singing over the song, warm, close and clear.")
+        else:
+            parts.append("The audio is the quiet ambient sound of the place under the music.")
+        return " ".join(parts)
 
     def audio_clip(self, s, seconds):
         """The song cut to this shot (start .. start + seconds), staged for ComfyUI's core Load Audio (no start time)."""
@@ -532,7 +561,10 @@ class Builder:
         if audio_in:
             wf.set("audio", self.audio_clip(s, (n - 1) / self.fps + 0.05))
         wf.set("frames", n)
-        wf.set("prompt", self.sung(s) if mode == "lipsync" else self.names(s["video"], s))
+        wf.set("prompt", self.sung(s, n) if mode == "lipsync" else self.ltx_text(s, n))
+        # hexe's LTX rewriter (Dec 11): reads the first frame and the prompt, writes LTX's caption. project.json
+        # "ltx_rewrite": true turns it on (per shot: "rewrite"); the rewritten text is kept in log.jsonl ("texts")
+        wf.try_set("use_prompt_rewrite", bool(s.get("rewrite", self.p.cfg.get("ltx_rewrite", False))))
         neg = {"ff": self.neg["ff"], "lipsync": self.neg["lipsync"]}.get(mode) or (self.neg["fflf_people"] if s.get("chars") else BIRDS)
         wf.append("negative", neg)
         if s.get("arrive_frame") is not None:   # the end guide lands mid-shot (multiple of 8); free performance after
@@ -564,7 +596,7 @@ class Builder:
         elif mode == "t2v":
             wf = self.p.workflow("t2v")
             wf.apply_defaults()
-            wf.set("prompt", self.names(s["video"], s))
+            wf.set("prompt", self.ltx_text(s, n))
             wf.append("negative", self.neg["t2v"])
             wf.set("frames", n)
             w, h = self.p.cfg["work_size"]

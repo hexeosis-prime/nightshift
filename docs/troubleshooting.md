@@ -30,7 +30,10 @@ model and never takes a step. A healthy first step (model loading included) take
 step after `watchdog.first_step_minutes` (3) and no other sign of life is stopped, ComfyUI's memory is freed and the job is
 queued again; this hang gets one extra try. Every watchdog stop is written to `_stalls.jsonl` in the projects folder (the
 job, its kind and length, what rendered just before, free RAM and VRAM at that moment): when a few have gathered, read it
-for what they share.
+for what they share. By Dec 11, 17 stops, 12 of them on one project's first/last-frame shots, some needing 3-4 tries;
+every one with 4-7 GB of the PC's 64 GB of RAM free and 1-3 GB of VRAM. Something holds most of the RAM between jobs (most
+likely ComfyUI keeping models in memory): a ComfyUI restart before a long run, or its memory options, are the next thing to
+try.
 
 **A colored stripe down the right edge of a vertical video.** Every 9:16 finish before Nov 21 had its last 8 pixel columns
 (1072-1079) filled with one flat wrong color: teal, yellow or black, changing with the shot. The cut (`out/passNN_cut.mp4`)
