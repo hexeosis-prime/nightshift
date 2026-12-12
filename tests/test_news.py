@@ -161,7 +161,7 @@ def main():
         assert '"This just in."' in prm and not any(v["class_type"] == "TextGenerateLTX2Prompt" for v in job.values())
         neg = " ".join(str(v["inputs"].get("text", v["inputs"].get("value", ""))) for v in job.values()
                        if "negative" in v.get("_meta", {}).get("title", ""))
-        assert "background music" in neg, neg[:300]
+        assert "background music" in neg and "corner logo" in neg, neg[:300]
         print("ok   run: the open + 5 clips cut with their own sound, the news graphics keyed in, the lines reach LTX word for word")
         fsrv.shutdown()
         print("news ok")

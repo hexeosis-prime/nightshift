@@ -176,6 +176,8 @@ FRAMING = {"close": "close-up", "medium": "medium shot", "wide": "wide shot"}
 # Said several ways in the prompt, and in the negative prompt; speech_span() trims what still gets through.
 NO_MUSIC = ("There is no music anywhere in the shot: no theme, no jingle, no soundtrack, no background score, "
             "only the voices and the quiet room tone of the studio.")
+# Dec 12, geometry test 4: LTX drew a made-up channel logo with jumbled letters in the bottom-right corner of a two-shot
+NEG_BUG = ", corner logo, channel logo bug, station watermark, watermark, on-screen text overlay, jumbled letters"
 NEG_CUT = "close-up, cut to close-up, different camera angle, camera cut, zoom in"
 MUSICAL = re.compile(r"\b(music|musical|theme|sting|jingle|song|tune|melody|score|soundtrack|chord|fanfare)\b", re.I)
 NEG_MUSIC = ", music, background music, soundtrack, theme music, news jingle, song, singing, instrumental, drums, piano, synth"
@@ -284,7 +286,7 @@ def create(root, script, comfy_url=None, comfy_dir=None, mode="yolo", assets=Non
     canon["characters"] = chars
     canon["worlds"] = {"real": {"style": script.get("style") or "local news broadcast, realistic lighting"}}
     from .build import NEG
-    canon["negatives"] = {k: NEG[k] + NEG_MUSIC for k in ("ff", "fflf_people")}
+    canon["negatives"] = {k: NEG[k] + NEG_MUSIC + NEG_BUG for k in ("ff", "fflf_people")}
     p.save("canon.json", canon)
     planned = plan(script)
     shots = []
