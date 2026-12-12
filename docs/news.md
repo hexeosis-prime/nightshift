@@ -14,7 +14,9 @@ or over MCP (an agent such as hexONE): `news_format` (the script format), `news_
 The full format is in `nightshift/news.py` (and `news_format` over MCP). In short:
 
 - **station**: call letters, channel, label, tagline ("LIVE · LOCAL · ALWAYS ON").
-- **anchors**: name and title (for name bars; optional), `noun`, `look` (the words LTX gets for them), `voice`, `sheet`
+- **anchors**: name and title (for name bars; optional), `noun`, `look` (the words LTX gets for them), `voice` with an accent
+  (it keeps the voice the same shot to shot: "a serious, articulate voice with an Australian English accent"), `manner`
+  (personality shown with the body: "grinning a little too broadly, eyebrows raised"), `sheet`
   (their character sheet, one face on it: the takes are scored against it).
 - **sets**: the camera setups, each a picture that becomes the first frame: who is in it, the framing, which side each
   anchor sits on, where the 16x9 window is ("a 16x9 window in the left portion of the frame"), the camera ("static").

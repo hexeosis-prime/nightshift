@@ -12,7 +12,8 @@ The script (news.json; an agent writes it, e.g. hexONE over MCP: news_create):
   "anchors": {
     "dan": {"name": "Dan Mitchell", "title": "Anchor", "noun": "man",
             "look": "a male anchor in his mid 20s with short brown hair and a neatly pressed navy blue suit",
-            "voice": "a professional, slightly formal voice", "sheet": "khexx-anchor-male-character-sheet.png"}
+            "voice": "a cheerful, upbeat voice with a General American accent",
+            "manner": "grinning a little too broadly, eyebrows raised", "sheet": "khexx-anchor-male-character-sheet.png"}
   },
   "sets": {
     "dan_cu":  {"image": "khexx-anchor-CU-2-male.png", "who": ["dan"], "framing": "close", "sides": {"dan": "right"},
@@ -32,6 +33,9 @@ The script (news.json; an agent writes it, e.g. hexONE over MCP: news_create):
   ],
   "ticker": ["...", "..."], "ticker_label": "NEW RELEASES", "clock": true, "clock_time": "6:30", "live": true
 }
+
+"voice" with an accent keeps an anchor's voice the same from shot to shot ("a serious, articulate voice with an Australian
+English accent"); "manner" shows who they are with the body, not a label ("grinning a little too broadly, eyebrows raised").
 
 A lower third is a headline strap {"headline", "sub", "tab"} or an anchor's name and title {"anchor": "dan"} (names are
 optional: leave lower_third out, or use headlines only). "seconds" on a lower third: how long it stays (default 6).
@@ -156,9 +160,10 @@ def prompt(script, shot):
     if sp and shot["parts"]:
         a = anchors[sp]
         pron = {"man": "He", "woman": "She"}.get(a.get("noun"), "They")
+        manner = (a.get("manner") or "").strip().rstrip(".")
         if sp in who:
             lead = f"The {a.get('noun', 'anchor')} on the {sides[sp]}" if len(who) > 1 and sides.get(sp) else "The newscaster"
-            look = "looks directly into the camera, speaking"
+            look = "looks directly into the camera" + (f", {manner}," if manner else "") + " speaking"
         else:
             lead, look = f"An off-screen {a.get('noun', 'anchor')}", "speaks"
         line, first = [], True
