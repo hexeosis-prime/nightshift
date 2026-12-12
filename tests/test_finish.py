@@ -1,37 +1,44 @@
-"""Finish on a vertical (1080-wide) cut: the frame is widened to a multiple of 64 for the grade and cropped back, so the
-right edge matches its neighbors (Nov 20: every 9:16 finish had a flat wrong-colored 8-pixel stripe down the right edge)."""
+"""finish.finish re-makes chunks made from an older cut (Dec 12: a re-run after the edit was tightened joined the old
+picture to the new sound). python3 tests/test_finish.py"""
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from nightshift import finish as F
 
 
-def edge(path, x, w=8):
-    """Mean RGB of a w-wide column strip starting at x, over the middle half of the first frame."""
-    out = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-frames:v", "1", "-vf", f"crop={w}:ih/2:{x}:ih/4,scale=1:1:flags=area",
-                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
-    return tuple(out[:3])
+def clip(path, src, seconds):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"{src}=s=320x180:r=24:d={seconds}", "-f", "lavfi", "-i",
+                    f"sine=d={seconds}", "-shortest", "-c:a", "aac", path], check=True)
+
+
+def frames(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=nb_read_frames",
+                        "-of", "csv=p=0", path], capture_output=True, text=True, check=True)
+    return int(r.stdout.strip())
 
 
 def main():
-    g = F._graph("A_portra_dusk", [], 0, 9, None, "/h.png", 9, (1080, 1920))
-    assert g.startswith("[0:v]pad=1088:1920:0:0,fillborders=right=8:mode=smear,") and "crop=1080:1920:0:0,format=yuv420p[v]" in g, g
-    assert "pad=" not in F._graph("A_portra_dusk", [], 0, 9, None, None, 9, (1920, 1080))
-    print("ok   graph: 1080 wide is padded to 1088 and cropped back; 1920 untouched")
-
     d = tempfile.mkdtemp(prefix="ns_finish_")
-    cut = os.path.join(d, "cut.mp4")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "gradients=s=1080x1920:d=1:r=24:c0=0x8899bb:c1=0xd8c8a0",
-                    "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                    "-c:a", "aac", cut], check=True)
-    part = F.finish_chunk(cut, os.path.join(d, "pass.mp4"), 0, look="A_portra_dusk", grain=0, chunk_s=9.0)
-    assert F.size(part) == (1080, 1920), F.size(part)
-    a, b = edge(part, 1064), edge(part, 1072)
-    assert max(abs(x - y) for x, y in zip(a, b)) <= 12, (a, b)
-    print("ok   finish: 1080x1920 out, right edge", b, "matches its neighbor", a)
+    try:
+        cut, out = os.path.join(d, "p_cut.mp4"), os.path.join(d, "p.mp4")
+        clip(cut, "testsrc2", 4)
+        made = []
+        F.finish(cut, out, look="none", grain=0, chunk_s=2.0, on_event=made.append)
+        assert len(made) == 2 and frames(out) == 96, (made, frames(out))
+        made.clear()
+        F.finish(cut, out, look="none", grain=0, chunk_s=2.0, on_event=made.append)
+        assert made == [], made                                   # nothing changed: chunks kept
+        time.sleep(1.1)
+        clip(cut, "testsrc", 3)                                   # a new, shorter cut
+        F.finish(cut, out, look="none", grain=0, chunk_s=2.0, on_event=made.append)
+        assert len(made) == 2 and frames(out) == 72, (made, frames(out))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
     print("finish ok")
 
 

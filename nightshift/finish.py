@@ -94,13 +94,23 @@ def join(cut_mp4, out, chunk_s=9.0):
     return out
 
 
+def _current(part, cut_mp4, overlay, i):
+    if not os.path.exists(part):
+        return False
+    t = os.path.getmtime(part)
+    srcs = [cut_mp4] + ([(overlay % i) if "%" in overlay else overlay] if overlay else [])
+    return all(t >= os.path.getmtime(x) for x in srcs if os.path.exists(x))
+
+
 def finish(cut_mp4, out, look="A2_portra_dusk_plus", lifts=(), overlay=None, halftone=None, grain=9, chunk_s=9.0,
            redo=(), on_event=print):
-    """All chunks (existing ones are kept unless listed in redo), then join."""
+    """All chunks, then join. A chunk already on disk is kept only when it is newer than the cut and than its overlay chunk
+    (and not listed in redo). Dec 12: a re-run after the edit was tightened kept every chunk of the looser first cut and
+    joined that old picture to the new sound, so the whole graphics pass was out of sync."""
     n = chunks(cut_mp4, chunk_s)
     parts = os.path.splitext(out)[0] + "_parts"
     for i in range(n):
-        if os.path.exists(os.path.join(parts, f"p{i:02d}.mp4")) and i not in redo:
+        if i not in redo and _current(os.path.join(parts, f"p{i:02d}.mp4"), cut_mp4, overlay, i):
             continue
         finish_chunk(cut_mp4, out, i, look, lifts, overlay, halftone, grain, chunk_s)
         on_event(f"finish chunk {i + 1}/{n}")
