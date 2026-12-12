@@ -53,6 +53,11 @@ def _why(e):
     return str(e)
 
 
+LTX_REWRITE_KEEP = ("Keep the shot scale the request names (close-up, medium shot or wide shot) for the whole clip and never "
+                    "describe another. Keep the time of day, the light and the place the request names; never add a sunset, "
+                    "golden light, animals or people it doesn't mention.")
+
+
 class Builder:
     def __init__(self, project: Project, shots_name="shots_resolved.json", picks=None):
         self.p = project
@@ -128,9 +133,19 @@ class Builder:
     def save(self, wf, name, meta):
         return wf.save(self.p.path("jobs", name), meta)
 
-    def size(self, wf):
-        """Graphs that render at a fixed size get the project's work size (16:9 or 9:16)."""
+    def still_size(self):
+        """Stills render at the work size times still_scale (Dec 11: Ideogram 4.6 and Krea 2 smudge faces under about 1k a
+        side; Studio uses 1.5: 1920x1152 for 16:9, 1152x1920 for 9:16, the work size's own shape so nothing is cropped).
+        The LTX graph resizes the first frame to the work size, so the video still renders at 1280."""
         w, h = self.p.cfg["work_size"]
+        k = float(self.p.cfg.get("still_scale") or 1)
+        if k == 1:
+            return w, h
+        return int(round(w * k / 64) * 64), int(round(h * k / 64) * 64)
+
+    def size(self, wf, still=False):
+        """Graphs that render at a fixed size get the project's work size (16:9 or 9:16); image graphs the still size."""
+        w, h = self.still_size() if still else self.p.cfg["work_size"]
         wf.try_set("width", w)
         wf.try_set("height", h)
         wf.try_set("long_edge", max(w, h))
@@ -201,7 +216,7 @@ class Builder:
         for k, v in sw.items():
             wf.try_set(f"switch.{k}", bool(v))
         wf.try_set("switch.closeup", framing == "close" and bool(chars))
-        w, h = self.p.cfg["work_size"]                  # still size follows the video size
+        w, h = self.still_size()                        # the video size's shape, at still_scale
         wf.try_set("long_edge", max(w, h))
         wf.try_set("short_edge", min(w, h))
         wf.try_set("vertical", h > w)
@@ -299,7 +314,7 @@ class Builder:
         self.flux3_mode(wf, "sheet", len(refs))
         if (self.p.cfg.get("sheet_rewriter_light") if rewriter_light is None else rewriter_light) and wf.has("edit_system"):
             wf.set("edit_system", wf.get("edit_system").rstrip() + "\n\n" + REWRITER_LIGHT)
-        self.size(wf)
+        self.size(wf, still=True)
         for i, r in enumerate(refs):
             wf.set(f"image{i + 1}", r)
         wf.set("prompt", text)
@@ -452,7 +467,7 @@ class Builder:
             text = self.sheet_text(s, wording or s.get("wording", "A"))
         wf.apply_defaults()
         self.flux3_mode(wf, "edit", 3 if add else 2)
-        self.size(wf)
+        self.size(wf, still=True)
         wf.set("image1", img)
         wf.set("image2", self.sheet(ch_key, world, s.get("sheet_ref")))
         if s.get("edit_light"):
@@ -467,7 +482,7 @@ class Builder:
         wf = self.p.workflow("edit2")
         wf.apply_defaults()
         self.flux3_mode(wf, "edit", 2)
-        self.size(wf)
+        self.size(wf, still=True)
         img, _ = self.stage_still(s, s.get("edit_base") or self.default_model(s))
         wf.set("image1", img)
         wf.set("image2", self.input_file(s["edit_ref"]))
@@ -564,7 +579,10 @@ class Builder:
         wf.set("prompt", self.sung(s, n) if mode == "lipsync" else self.ltx_text(s, n))
         # hexe's LTX rewriter (Dec 11): reads the first frame and the prompt, writes LTX's caption. project.json
         # "ltx_rewrite": true turns it on (per shot: "rewrite"); the rewritten text is kept in log.jsonl ("texts")
-        wf.try_set("use_prompt_rewrite", bool(s.get("rewrite", self.p.cfg.get("ltx_rewrite", False))))
+        rewrite = bool(s.get("rewrite", self.p.cfg.get("ltx_rewrite", False)))
+        wf.try_set("use_prompt_rewrite", rewrite)
+        if rewrite and wf.has("rewrite_system"):        # Dec 11 A/B: it turned a medium shot partly wide, and with a short
+            wf.set("rewrite_system", wf.get("rewrite_system").rstrip() + "\n\n" + LTX_REWRITE_KEEP)   # prompt set dawn at sunset
         neg = {"ff": self.neg["ff"], "lipsync": self.neg["lipsync"]}.get(mode) or (self.neg["fflf_people"] if s.get("chars") else BIRDS)
         wf.append("negative", neg)
         if s.get("arrive_frame") is not None:   # the end guide lands mid-shot (multiple of 8); free performance after

@@ -32,8 +32,12 @@ The short version. The full guides, built from hexe's Nov 18 prompting guides an
   (`"ltx_prompt": "structured"`, `build.ltx_text`): shot, the setup's motion prompt, the light, a further beat for clips
   over 6 s, the audio.
 - **hexe's LTX rewriter** (vid_ltx, Dec 11, `ns_use_prompt_rewrite`): the LTX text encoder reads the first frame and the
-  prompt and writes the caption, with a system prompt from the same guide. Off unless `"ltx_rewrite": true` in
-  project.json (or `"rewrite": true` on a shot); what it wrote is kept in log.jsonl (`texts`).
+  prompt and writes the caption, with a system prompt from the same guide. On in Studio projects (`"ltx_rewrite": true`;
+  per shot `"rewrite"`); what it wrote is kept in log.jsonl (`texts`). Dec 11 A/B (scripts/ltx_ab.py, 3 shots, same
+  frames and seeds): structured + rewriter did the whole action (the turn, the clap, the look back) and kept the light;
+  the rewriter given only the short November prompt invented the rest ("as the sun sets... golden light... seagulls" in a
+  dawn scene) and let a singer turn away from the camera. So the rewriter gets the structured prompt, plus one line of
+  ours: keep the shot scale, the time of day, the light and the place it was given.
 - **Always say the shot size and what the camera does**, including "locked off". A real lock-off needs the same image as
   first and last frame.
 - **LTX invents whatever enters the frame later**: a hand coming into view holds a microphone, a pan finds a wall that

@@ -35,6 +35,11 @@ def main():
                     has = any(v["class_type"] == "TextGenerateLTX2Prompt" for v in w.resolved().values())
                     assert has == on, (on, has)
                 print("ok   LTX rewriter: in the job only when ltx_rewrite is on")
+                assert b.still_size() == (1152, 1920) and tuple(p.cfg["work_size"]) == (768, 1280)
+                still = json.load(open(p.path(r["written"][0]))) if not os.path.isabs(r["written"][0]) else json.load(open(r["written"][0]))
+                dims = {v["inputs"].get("value") for v in still.values() if v.get("_meta", {}).get("title", "").startswith(("ns_width", "ns_height"))}
+                assert dims == {1152, 1920}, dims
+                print("ok   stills at 1152x1920, video at 768x1280")
     print("studio build ok")
 
 

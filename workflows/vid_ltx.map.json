@@ -19,7 +19,12 @@
     "input": "frame_idx",
     "type": "int"
    }
-  ]
+  ],
+  "rewrite_system": {
+   "node": "5698",
+   "input": "value",
+   "type": "str"
+  }
  },
  "defaults": [
   {
