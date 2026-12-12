@@ -202,7 +202,14 @@ def _dump(data, path):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path)
+    for i in range(20):              # Windows: a reader (the Studio page, antivirus) can hold the file for a moment (Dec 12)
+        try:
+            os.replace(tmp, path)
+            break
+        except PermissionError:
+            if i == 19:
+                raise
+            time.sleep(0.1 * (i + 1))
     return path
 
 
