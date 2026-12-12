@@ -75,6 +75,13 @@ def check_cuts():
     segs = [{"set": "two", "action": "They shuffle their papers."}, {"set": "two", "speaker": "dan", "say": "So the circle is pointless?"}]
     got = [x["set"] for x in N.plan(dict(SCRIPT, sets=sets3, segments=segs))]
     assert got == ["two", "two_med"], got
+    # the KHEXX geometry script with the tighter two-shot: the long line still goes to her second close-up, and the two
+    # scripted two-shot beats at the end both use the tighter two-shot
+    segs = [{"set": "sarah_cu", "speaker": "sarah", "say": seg["say"]},
+            {"set": "two", "speaker": "dan", "say": "So the circle is... pointless? (He grins proudly at his own joke.)"},
+            {"set": "two", "speaker": "sarah", "say": "We'll be right back. (She looks down and straightens her notes.)"}]
+    got = [x["set"] for x in N.plan(dict(SCRIPT, sets=sets3, segments=segs))]
+    assert got == ["sarah_cu", "sarah_cu2", "sarah_cu", "two_med", "two_med"], got
     print("ok   cuts: a cut inside a clip is found, a flash is not; a long line leaves the wide for a close-up")
 
 

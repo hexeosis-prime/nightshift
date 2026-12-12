@@ -131,13 +131,13 @@ def _closer(script, who, avoid=None):
     return None
 
 
-def _tighter(script, cam, avoid=None):
+def _tighter(script, cam):
     """A medium (or close) set with exactly the same people as this wide one. Dec 12: in the wide two-shot a face is about
     60 px across in LTX's 1280 frame (30 px in its half-size first pass), and the eyes came out wrong when Dan grinned."""
     who = sorted(script["sets"][cam].get("who") or [])
     for fr in ("medium", "close"):
         for k, v in script["sets"].items():
-            if v.get("framing") == fr and sorted(v.get("who") or []) == who and k != avoid:
+            if v.get("framing") == fr and sorted(v.get("who") or []) == who:
                 return k
     return None
 
@@ -158,10 +158,10 @@ def plan(script):
             secs = float(seg["seconds"]) if seg.get("seconds") else max(MIN_SHOT, seconds_for(g)) if g else 4.0
             cam = cams[gi % len(cams)]
             prev = shots[-1]["set"] if shots else None
-            if g and script["sets"][cam].get("framing") == "wide" and script["sets"][cam].get("who"):
-                cam = _tighter(script, cam, avoid=prev) or cam   # talking: a tighter set with the same people (faces get pixels)
             if seg.get("speaker") and g and secs > WIDE_MAX and script["sets"][cam].get("framing") == "wide":
                 cam = _closer(script, seg["speaker"], avoid=prev) or cam   # long lines in a wide: LTX cuts to a close-up of its own
+            if g and script["sets"][cam].get("framing") == "wide" and script["sets"][cam].get("who"):
+                cam = _tighter(script, cam) or cam         # talking: a tighter set with the same people (faces get pixels)
             if gi and cam == prev:                         # the same picture twice in a row inside one segment is a jump cut
                 cam = next((c for c in cams if c != prev and not (secs > WIDE_MAX and script["sets"][c].get("framing") == "wide")), cam)
             shots.append({"id": f"n{n:02d}", "segment": si, "set": cam, "speaker": seg.get("speaker"),
