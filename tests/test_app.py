@@ -206,7 +206,7 @@ def main(keep=False, stay=False):
         txt = edit["5696"]["inputs"]["value"]          # hexe's all-in-one FLUX 3 graph: ns_prompt
         # FLUX 3 projects make character frames straight from the sheet (no text still, no face edit)
         assert "character sheet in the first reference image" in txt and "[reference_image" not in txt, txt[:200]
-        assert (edit["5701"]["inputs"]["value"], edit["5703"]["inputs"]["value"]) == (768, 1280)
+        assert (edit["5701"]["inputs"]["value"], edit["5703"]["inputs"]["value"]) == (1152, 1920)   # stills at 1.5x the work size (Dec 11)
         assert "5715" not in edit and "5743" not in edit and "17" in edit   # 1 reference (the sheet): other slots dropped
         assert not os.path.exists(p.path("jobs", "s02_still.json")), "no text still for a frame made from the sheet"
         ff_job = next(f for f in sorted(os.listdir(p.path("jobs"))) if f.endswith("_video.meta.json")
