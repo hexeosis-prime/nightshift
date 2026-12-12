@@ -51,7 +51,7 @@ def main():
     assert all(s["seconds"] <= N.MAX_SHOT + 2.5 for s in shots)
     txt = N.prompt(SCRIPT, shots[1])
     assert txt.startswith("Style: local news broadcast, realistic lighting. A static close-up captures a male anchor") and \
-        '"This just in."' in txt and "glancing down at his notes" in txt and "whooshing" in txt, txt
+        '"This just in."' in txt and "glancing down at his notes" in txt and "whoosh plays" in txt and "no music" in txt, txt
     assert "Is that right?" in txt                       # a 3-word tail rides with the shot before it
     assert '"Some are calm and slow, some hit hard on every beat."' in N.prompt(SCRIPT, shots[3])
     assert "The woman on the right" in N.prompt(SCRIPT, shots[3]) and "The other anchor listens" in N.prompt(SCRIPT, shots[3])
@@ -71,7 +71,9 @@ def main():
         script = dict(SCRIPT, assets=assets)
         p = N.create(os.path.join(comfy, "output", "nightshift", "news-test"), script, "http://127.0.0.1:18488", comfy, mode="yolo")
         assert p.cfg["kind"] == "news" and not p.cfg["ltx_rewrite"] and p.cfg["qc"]["text"] is False
-        assert all(s["first_frame"].startswith("refs/news/") for s in p.shots("shots.json"))
+        shots = p.shots("shots.json")
+        assert shots[0]["id"] == "n00" and shots[0]["mode"] == "reuse" and shots[0]["news"]["open"], "the animated open comes first"
+        assert all(s["first_frame"].startswith("refs/news/") for s in shots[1:])
         st = pipeline.run(Project(p.root), on_event=lambda m: None)
         assert st["step"] == "done", st
         out = p.path("out", "pass01.mp4")
@@ -83,10 +85,16 @@ def main():
         assert os.path.exists(p.path("overlay", "pass01", "ov_00.webm")), "news graphics keyed over the cut"
         data = p.load("overlay/news_data.json")
         assert [t["kind"] for t in data["thirds"]] == ["name", "headline"] and data["thirds"][1]["tab"] == "BREAKING NEWS"
+        assert data["start_frame"] == round(N.OPEN_SECONDS * p.cfg["fps"]), "studio graphics start after the open"
+        assert os.path.exists(p.path("clips", "open_00001_.mp4")) and cut["shots"][0]["src"] == "clips/open_00001_.mp4"
+        assert cut.get("room_tone") is not None
         job = json.load(open(p.path("jobs", "n02_video.json")))
         prm = next(v["inputs"]["value"] for v in job.values() if v.get("_meta", {}).get("title", "").startswith("ns_prompt"))
         assert '"This just in."' in prm and not any(v["class_type"] == "TextGenerateLTX2Prompt" for v in job.values())
-        print("ok   run: 5 clips cut with their own sound, the news graphics keyed in, the lines reach LTX word for word")
+        neg = " ".join(str(v["inputs"].get("text", v["inputs"].get("value", ""))) for v in job.values()
+                       if "negative" in v.get("_meta", {}).get("title", ""))
+        assert "background music" in neg, neg[:300]
+        print("ok   run: the open + 5 clips cut with their own sound, the news graphics keyed in, the lines reach LTX word for word")
         fsrv.shutdown()
         print("news ok")
     finally:

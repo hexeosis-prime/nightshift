@@ -44,3 +44,9 @@ The full format is in `nightshift/news.py` (and `news_format` over MCP). In shor
 letters), the headline on a deep blue bar with a thin rainbow rule, the second line on a light band, an optional red and
 white BREAKING NEWS tab, a ticker with its own label under the logo box, and the bug top right (channel, LIVE, clock). It is
 rendered frame by frame in headless Chromium (as the lyric HUD is) and keyed over the cut in finish.
+
+## The open, locked cameras, no music (Dec 11, after the geometry test)
+
+- **Animated open.** The first shot is a 5 s title sequence drawn in code (`overlay/web/news_open.html`): a turning hexagon field, the rainbow hexagon drawing itself, the channel number landing, the call letters and tagline, two shock rings on the sting hits, then a rush into a white flash that cuts to the studio. The sting is made by ffmpeg (a rising tone, two chord hits, sub booms, a noise rush), with no samples. The studio graphics start after it. `"open": false` in the script turns it off.
+- **Locked cameras.** Static sets with people use the set picture as first and last frame, like hexe does by hand, and the prompt says "The camera does not move: one continuous shot from the same position." The graphics whoosh no longer uses the word "transition", which seemed to make LTX cut away.
+- **No music.** The prompt says it several ways and the negative prompt lists music words. After the pick, faster-whisper finds where each clip's talking starts and ends (cached in `news_speech.json`), and the cut keeps the clip's sound only there (`"speech"` in cut.json, 0.15 s before and 0.3 s after, short fades), over one steady room tone for the whole cut (`"room_tone": -52` dB). A musical `sfx` (theme, sting, jingle) is dropped from the prompt, since the open carries the theme.

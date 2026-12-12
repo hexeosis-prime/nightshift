@@ -21,9 +21,8 @@ The script (news.json; an agent writes it, e.g. hexONE over MCP: news_create):
     "two":     {"image": "khexx-wide-2shot.png", "who": ["dan", "sarah"], "framing": "medium", "sides": {"dan": "left", "sarah": "right"}},
     "wide":    {"image": "khexx-wide-empty-n.png", "who": [], "framing": "wide"}
   },
+  "open": true,                                    the animated open (default on): the logo sequence and its sting, drawn in code
   "segments": [
-    {"set": "wide", "action": "The camera glides slowly toward the empty desk over the glossy floor.", "sfx": "a short news theme sting",
-     "seconds": 4},
     {"set": "dan_cu", "speaker": "dan",
      "say": "This just in. Several brand new looping VJ video packs are now available from HEX-E-O-SYS. (He pauses briefly, glancing down at his notes, then back to the camera with a slight smile.) Is that right?",
      "screen": "kaleidoscopic hexagon patterns shifting through cyan, magenta and yellow",
@@ -40,6 +39,15 @@ English accent"); "manner" shows who they are with the body, not a label ("grinn
 A lower third is a headline strap {"headline", "sub", "tab"} or an anchor's name and title {"anchor": "dan"} (names are
 optional: leave lower_third out, or use headlines only). "seconds" on a lower third: how long it stays (default 6).
 
+The open (overlay/web/news_open.html, about 5 s) is the show's first shot: the hexagon logo draws itself, the channel number
+lands, the call letters and tagline come in, and it rushes into a white flash that cuts to the studio. Its sting is made
+by ffmpeg (no samples). The studio graphics start after it.
+
+No music from LTX: the prompt says so several ways and the negative prompt lists it. After the pick, faster-whisper finds
+where each clip's talking starts and ends, and the cut keeps the clip's sound only there, over one steady room tone.
+"sfx" is for sounds that are not music (a paper shuffle, a whoosh); a theme, sting or jingle there is dropped, since the
+open carries the theme.
+
 "say": the words in order; (parentheses) are acting beats between them, as the LTX 2.3 guide asks for speaking characters.
 A segment runs as long as its words take (about 2.6 words a second, a pause per beat); one over max_shot_seconds is cut at
 sentence ends into shots that move between the speaker's cameras (close-up, two-shot, close-up). "seconds" overrides.
@@ -48,6 +56,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 
 WPS = 2.6              # words a second, a news read
 BEAT_S = 0.9           # a pause / acting beat
@@ -126,6 +135,12 @@ def plan(script):
 
 
 FRAMING = {"close": "close-up", "medium": "medium shot", "wide": "wide shot"}
+# Dec 11 geometry test: LTX put a few seconds of music (a different track every time) at the head or tail of some clips.
+# Said several ways in the prompt, and in the negative prompt; speech_span() trims what still gets through.
+NO_MUSIC = ("There is no music anywhere in the shot: no theme, no jingle, no soundtrack, no background score, "
+            "only the voices and the quiet room tone of the studio.")
+MUSICAL = re.compile(r"\b(music|musical|theme|sting|jingle|song|tune|melody|score|soundtrack|chord|fanfare)\b", re.I)
+NEG_MUSIC = ", music, background music, soundtrack, theme music, news jingle, song, singing, instrumental, drums, piano, synth"
 
 
 def prompt(script, shot):
@@ -154,6 +169,7 @@ def prompt(script, shot):
         win = s.get("screen") or "a 16x9 window behind the desk"
         out.append(f"{win[0].upper() + win[1:]} displays {shot['screen'].rstrip('.')}, in looping sequences.")
     out.append("Ambient sounds of a television studio fill the space: humming ventilation and subtle background chatter.")
+    out.append(NO_MUSIC)
     if shot.get("action"):
         out.append(shot["action"].rstrip(".") + ".")
     sp = shot.get("speaker")
@@ -176,11 +192,13 @@ def prompt(script, shot):
         out.append(" ".join(line))
         if [k for k in who if k != sp]:
             out.append("The other anchor listens, glancing over with a slight nod.")
-    if shot.get("sfx"):
+    if shot.get("sfx") and not MUSICAL.search(shot["sfx"]):
         fx = shot["sfx"].strip().rstrip(".")
         out.append(f"{fx[0].upper() + fx[1:]} plays.")
-    elif shot.get("screen"):
-        out.append("A subtle whooshing sound effect accompanies the transition of the graphics on the screen.")
+    elif shot.get("screen"):    # not "transition": that word made LTX cut away to a shot of its own (Dec 11 test)
+        out.append("A subtle whoosh plays as the graphics on the screen change.")
+    if s.get("who") and cam == "static":
+        out.append("The camera does not move: one continuous shot from the same position.")
     return " ".join(out)
 
 
@@ -225,14 +243,22 @@ def create(root, script, comfy_url=None, comfy_dir=None, mode="yolo", assets=Non
     canon = p.load("canon.json")
     canon["characters"] = chars
     canon["worlds"] = {"real": {"style": script.get("style") or "local news broadcast, realistic lighting"}}
+    from .build import NEG
+    canon["negatives"] = {k: NEG[k] + NEG_MUSIC for k in ("ff", "fflf_people")}
     p.save("canon.json", canon)
     planned = plan(script)
     shots = []
+    if script.get("open", True):          # the animated open: drawn in code, rendered by the timeline step
+        shots.append({"id": "n00", "mode": "reuse", "src": "clips/open_00001_.mp4", "news": {"open": True, "parts": []},
+                      "seconds_plan": OPEN_SECONDS, "chars": []})
     for sh in planned:
         s = script["sets"][sh["set"]]
         shots.append({"id": sh["id"], "mode": "ff", "framing": s.get("framing", "medium"), "world": "real",
                       "chars": _scored(sh, s, chars),
                       "first_frame": s["file"], "seed": 4000 + len(shots) * 7, "news": sh, "video": prompt(script, sh),
+                      # a static camera is locked: the set picture as first AND last frame (hexe's way; Dec 11 test: an
+                      # unlocked two-shot pushed in and redrew both anchors)
+                      **({"locked": True} if s.get("who") and (sh.get("camera") or s.get("camera") or "static") == "static" else {}),
                       "seconds_plan": sh["seconds"], "takes": int(script.get("takes", 1))})
     p.save("shots.json", {"_readme": "Written by nightshift.news from news.json; edit news.json and run news_create again, "
                                      "or patch a shot's \"video\" here.", "shots": shots})
@@ -262,11 +288,98 @@ def frames_for(seconds, fps):
     return ((n - 1 + 7) // 8) * 8 + 1
 
 
+OPEN_SECONDS = 5.0
+
+
+def sting(out, seconds=OPEN_SECONDS, rate=48000):
+    """The open's sound, synthesized: a rising whoosh, a bright chord hit as the number lands, a low boom, a second hit and a
+    rush into the flash. No samples, so nothing to license."""
+    chord = [261.63, 329.63, 392.0, 493.88, 587.33, 783.99]
+    hit = lambda t0, dec: f"gt(t,{t0})*exp(-(t-{t0})*{dec})"
+    tone = "+".join(f"0.07*sin(2*PI*{f}*t)" for f in chord)
+    expr = (f"({tone})*({hit(1.35, 2.2)}+0.8*{hit(3.0, 2.8)})"                     # chord hits
+            f"+0.5*sin(2*PI*48*t)*{hit(1.35, 5)}+0.35*sin(2*PI*44*t)*{hit(3.0, 6)}"     # sub booms
+            f"+0.06*sin(2*PI*(900+2600*t)*t)*lt(t,1.35)*t/1.35")                         # a rising tone into the first hit
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"aevalsrc='{expr}':s={rate}:d={seconds}",
+                    "-f", "lavfi", "-i", f"anoisesrc=d={seconds}:c=pink:r={rate}:a=0.5",
+                    "-filter_complex",
+                    "[1]highpass=f=900,lowpass=f=7000,volume='0.05+0.5*between(t,0.6,1.35)*(t-0.6)/0.75+0.9*between(t,4.3,5.0)*(t-4.3)/0.7':eval=frame[w];"
+                    "[0][w]amix=inputs=2:normalize=0,afade=t=out:st=4.85:d=0.15,alimiter=limit=0.9,aformat=channel_layouts=stereo[a]",
+                    "-map", "[a]", "-c:a", "pcm_s16le", out], check=True)
+    return out
+
+
+def render_open(project):
+    """The animated open (overlay/web/news_open.html) as clips/open_00001_.mp4 with its sting."""
+    import time
+    from . import overlay as O
+    out = project.path("clips", "open_00001_.mp4")
+    if os.path.exists(out):
+        return out
+    st = (project.load("news.json") or {}).get("station", {})
+    fps = project.cfg["fps"]
+    data = {"page": "news_open.html", "width": project.cfg["final_size"][0], "height": project.cfg["final_size"][1], "fps": fps,
+            "frames": int(OPEN_SECONDS * fps), "station": st, "date": time.strftime("%A, %B %-d" if os.name != "nt" else "%A, %B %d")}
+    os.makedirs(project.path("overlay"), exist_ok=True)
+    project.save("overlay/open_data.json", data)
+    frames = project.path("overlay", "open_frames")
+    O.render(project.path("overlay", "open_data.json"), frames)
+    wav = sting(project.path("overlay", "open_sting.wav"))
+    os.makedirs(project.path("clips"), exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(fps), "-i", os.path.join(frames, "f%05d.png"), "-i", wav,
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-c:a", "aac", "-b:a", "256k", "-shortest", out], check=True)
+    return out
+
+
+def speech_span(project, src):
+    """Where the talking is in a clip, [first word start, last word end] in seconds, from faster-whisper (cached in
+    news_speech.json by file and size). None when nothing is heard. The cut keeps the clip's sound only inside this span
+    (assemble.py "speech"), so music LTX adds before or after the lines is dropped."""
+    import tempfile
+    from . import lyrics
+    path = project.path(src)
+    key = f"{src}:{os.path.getsize(path)}"
+    cache = project.load("news_speech.json", {})
+    if key in cache:
+        return cache[key]
+    with tempfile.TemporaryDirectory() as d:
+        wav = os.path.join(d, "a.wav")
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-ac", "1", "-ar", "16000", wav], capture_output=True)
+        words = lyrics.clean(lyrics._run(wav)) if r.returncode == 0 and os.path.exists(wav) else []
+    words = [w for w in words if w["p"] >= 0.3 and w["word"].strip(".,!?-")]
+    span = [words[0]["start"], words[-1]["end"]] if words else None
+    cache[key] = span
+    project.save("news_speech.json", cache)
+    return span
+
+
+def mark_speech(project, cut):
+    """After the pick: each talking shot's speech span into cut.json (shots with a sound effect keep their head)."""
+    by_id = {s["id"]: s for s in project.shots("shots.json")}
+    for c in cut["shots"]:
+        s = by_id.get(c["id"], {})
+        if not c.get("src") or s.get("mode") == "reuse" or not (s.get("news") or {}).get("parts"):
+            c.pop("speech", None)
+            continue
+        try:
+            span = speech_span(project, c["src"])
+        except Exception as e:                       # no whisper: keep the clip's sound as it is
+            project.log("news_speech_failed", shot=c["id"], error=str(e)[:200])
+            span = None
+        if span:
+            c["speech"] = [0.0 if (s.get("news") or {}).get("sfx") else span[0], span[1]]
+        else:
+            c.pop("speech", None)
+    return cut
+
+
 def resolve(project):
     """The news timeline: shots_resolved.json with frame counts, cut.json with each shot's own sound."""
     from .build import Builder
     fps = project.cfg["fps"]
     shots = project.shots("shots.json")
+    if any(s.get("mode") == "reuse" and s.get("news", {}).get("open") for s in shots):
+        render_open(project)
     t = 0.0
     for s in shots:
         secs = float(s.get("seconds_plan") or 4.0)
@@ -275,10 +388,10 @@ def resolve(project):
         t += secs
     project.save("shots_resolved.json", {"note": "resolved from shots.json (news)", "shots": shots})
     old = {c["id"]: c for c in project.load("cut.json", {"shots": []}).get("shots", [])}
-    cut = {"note": "news: every shot keeps its own sound", "audio": "clips", "fps": fps,
+    cut = {"note": "news: every shot keeps its own sound", "audio": "clips", "room_tone": -52, "fps": fps,
            "work_size": project.cfg["work_size"], "crop": project.cfg["crop"], "crop_y": None, "final_size": project.cfg["final_size"],
            "start": 0.0, "shots": [dict({"id": s["id"], "seconds": s["seconds"]},
-                                        **{k: v for k, v in (old.get(s["id"]) or {}).items() if k in ("src", "picked", "takes_seen", "score")})
+                                        **{k: v for k, v in (old.get(s["id"]) or {}).items() if k in ("src", "picked", "takes_seen", "score", "speech")})
                                    for s in shots]}
     project.save("cut.json", cut)
     return f"news: {len(shots)} shots, {round(t, 1)} s"
@@ -319,10 +432,11 @@ def overlay_data(project, edl):
             item["tab"] = lt["tab"]                       # "BREAKING NEWS": a red and white tab above the strap
         thirds.append(dict(item, f0=f0 + round(0.4 * fps), f1=min(f1, f0 + round(float(lt.get("seconds", 6)) * fps))))
     total = sum(int(x) for x in [r["frames"] for r in rows])
+    start = sum(int(r["frames"]) for r in rows if (shots.get(r["shot"], {}).get("news") or {}).get("open"))
     st = script.get("station", {})
     return {"width": project.cfg["final_size"][0], "height": project.cfg["final_size"][1], "fps": fps, "frames": total,
             "station": {"call": st.get("call", "NEWS"), "channel": st.get("channel", ""), "label": st.get("label", "NEWS"),
                         "tagline": st.get("tagline", "")},
             "thirds": thirds, "ticker": script.get("ticker") or [], "clock": bool(script.get("clock", True)),
             "clock_start": _clock(script.get("clock_time")), "ticker_label": script.get("ticker_label") or "HEADLINES",
-            "live": script.get("live", True)}
+            "live": script.get("live", True), "start_frame": start}

@@ -62,6 +62,7 @@ class Cut:
         self.cx = (self.W - self.cw) // 2 if cx is None else int(cx)
         self.final = c.get("final_size", [1920, 1080])
         self.clip_audio = c.get("audio") == "clips"
+        self.room_tone = c.get("room_tone")        # dB, clips audio only
         self.start = float(c.get("start", 0.0))
         if self.clip_audio:
             self.song = None
@@ -99,7 +100,7 @@ class Cut:
                 + ",format=yuv420p")
 
     def segname(self, i, s, n):
-        key = json.dumps([s.get("src"), s.get("in", 0.0), s.get("speed"), n, self.vf()] + (["clip audio"] if self.clip_audio else []),
+        key = json.dumps([s.get("src"), s.get("in", 0.0), s.get("speed"), n, self.vf()] + (["clip audio", s.get("speech")] if self.clip_audio else []),
                          sort_keys=True)
         return f"{i:03d}_{s['id']}_{hashlib.md5(key.encode()).hexdigest()[:8]}.mp4"
 
@@ -138,7 +139,13 @@ class Cut:
                 ain = [] if has_a else ["-f", "lavfi", "-t", f"{secs:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
                 amap = ["-map", "0:v", "-map", "0:a" if has_a else "1:a"]
                 arate = f"atempo={float(s['speed'])}," if (has_a and s.get("speed")) else ""
-                aud = ["-af", f"{arate}aresample=48000,apad,atrim=0:{secs:.4f}", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "2"]
+                gate = ""
+                if has_a and s.get("speech"):    # keep the sound only around the talking (news: drops LTX's music)
+                    sp = float(s.get("speed") or 1.0)
+                    a = max(0.0, (float(s["speech"][0]) - float(s.get("in", 0.0))) / sp - 0.15)
+                    b = (float(s["speech"][1]) - float(s.get("in", 0.0))) / sp + 0.3
+                    gate = (f"afade=t=in:st={a:.3f}:d=0.08," if a > 0.05 else "") + f"afade=t=out:st={b:.3f}:d=0.15,"
+                aud = ["-af", f"{arate}{gate}aresample=48000,apad,atrim=0:{secs:.4f}", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "2"]
                 _run(["ffmpeg", "-v", "error", "-y", *inp, *ain, *amap, "-vf", pre + self.vf() + f",tpad=stop_mode=clone:stop_duration={n / self.fps + 1}",
                       "-frames:v", str(n), *aud, "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-r", str(self.fps), "-map_metadata", "-1",
                       seg + ".part.mp4"])
@@ -159,7 +166,13 @@ class Cut:
         with open(lst, "w") as f:
             f.write("".join(f"file '{p}'\n" for p in segs))
         total = self.fr[-1] / self.fps
-        if self.clip_audio:
+        if self.clip_audio and self.room_tone is not None:   # one steady room tone under the whole cut hides the gated gaps
+            amp = 10 ** (float(self.room_tone) / 20)
+            _run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst,
+                  "-f", "lavfi", "-t", f"{total:.3f}", "-i", f"anoisesrc=c=brown:r=48000:a={amp * 4:.5f}",
+                  "-filter_complex", "[1]lowpass=f=900,highpass=f=60,aformat=channel_layouts=stereo[t];[0:a][t]amix=inputs=2:normalize=0:duration=first[a]",
+                  "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-map_metadata", "-1", out])
+        elif self.clip_audio:
             _run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-c:a", "aac", "-b:a", "320k",
                   "-movflags", "+faststart", "-map_metadata", "-1", out])
         else:

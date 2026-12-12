@@ -1,0 +1,128 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: "BC"; src: url("node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2"); font-weight: 700; }
+@font-face { font-family: "BC"; src: url("node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-500-normal.woff2"); font-weight: 500; }
+html, body { margin: 0; background: #000; }
+canvas { display: block; }
+</style></head>
+<body><canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// Nightshift news open (Dec 11): a full-frame title sequence drawn in code, opaque, about 5 seconds. A slowly turning field of
+// hexagon lines on deep blue, the rainbow hexagon drawing itself, the channel number landing, the call letters and NEWS
+// sliding in on a rainbow rule, the tagline, a glint, then the logo rushes toward the camera into a white flash (the cut to
+// the studio). Every frame is a pure function of the frame number.
+let D = null, ctx = null, W = 1920, H = 1080;
+const RAINBOW = ["#19b5fe", "#2f6bff", "#8a4dff", "#e83cff", "#ff3d7f", "#ff8a1f", "#ffd21f", "#3ddc84"];
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3), easeIn = x => Math.pow(clamp(x), 3);
+const back = x => { x = clamp(x); const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+
+function hexPts(cx, cy, r, rot = 0) {
+  return Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 6 + i * Math.PI / 3 + rot; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+}
+function hexPath(cx, cy, r, rot = 0) { const p = hexPts(cx, cy, r, rot); ctx.beginPath(); p.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](x, y)); ctx.closePath(); }
+function rainbow(x0, y0, x1, y1) { const g = ctx.createLinearGradient(x0, y0, x1, y1); RAINBOW.forEach((c, i) => g.addColorStop(i / (RAINBOW.length - 1), c)); return g; }
+function text(s, x, y, font, color, align = "left", spacing = 0) {
+  ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "alphabetic"; ctx.letterSpacing = spacing + "px";
+  ctx.fillText(s, x, y); ctx.letterSpacing = "0px";
+}
+
+function background(t) {
+  const g = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, W * 0.75);
+  g.addColorStop(0, "#0d2f9e"); g.addColorStop(0.55, "#061657"); g.addColorStop(1, "#020818");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(t * 0.05); ctx.translate(-W / 2, -H / 2);   // a turning hexagon field
+  const r = 70, dx = r * Math.sqrt(3), dy = r * 1.5;
+  ctx.lineWidth = 1.2;
+  for (let row = -2; row < H / dy + 3; row++) for (let col = -2; col < W / dx + 3; col++) {
+    const x = col * dx + (row % 2 ? dx / 2 : 0), y = row * dy;
+    const d = Math.hypot(x - W / 2, y - H / 2) / (W * 0.6);
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 - d * 9);
+    ctx.strokeStyle = `rgba(120,170,255,${(0.09 + 0.22 * pulse) * (1 - d * 0.6)})`;
+    hexPath(x, y, r - 4, 0); ctx.stroke();
+  }
+  ctx.restore();
+  for (let i = 0; i < 3; i++) {                                    // light streaks sweeping across
+    const p = ((t * 0.55 + i * 0.37) % 1.4) - 0.2, y = H * (0.25 + 0.25 * i);
+    const sg = ctx.createLinearGradient(p * W - 400, 0, p * W + 400, 0);
+    sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(0.5, `rgba(${i === 1 ? "255,120,220" : "120,200,255"},0.18)`); sg.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = sg; ctx.fillRect(0, y - 3, W, 6);
+  }
+}
+
+function shock(t, t0, cx, cy, R) {                    // an expanding rainbow hexagon ring on each sting hit
+  const k = seg(t, t0, t0 + 0.9);
+  if (k <= 0 || k >= 1) return;
+  ctx.save(); ctx.globalAlpha = (1 - k) * 0.85; ctx.lineWidth = 10 * (1 - k) + 2;
+  ctx.strokeStyle = rainbow(cx - R * 4, cy, cx + R * 4, cy); ctx.shadowColor = "rgba(200,140,255,0.8)"; ctx.shadowBlur = 24;
+  hexPath(cx, cy, R * (1 + easeOut(k) * 5)); ctx.stroke(); ctx.restore();
+}
+
+function logo(t, cx, cy, R) {
+  shock(t, 1.35, cx, cy, R); shock(t, 3.0, cx, cy, R);
+  const draw = easeOut(seg(t, 0.3, 1.3));                            // the rainbow rim draws itself
+  const pts = hexPts(cx, cy, R);
+  ctx.save(); ctx.lineWidth = R * 0.2; ctx.lineJoin = "round"; ctx.strokeStyle = rainbow(cx - R, cy - R, cx + R, cy + R);
+  ctx.shadowColor = "rgba(140,190,255,0.8)"; ctx.shadowBlur = 30;
+  ctx.beginPath(); const total = draw * 6;
+  for (let i = 0; i <= Math.floor(total) && i < 6; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % 6], f = Math.min(1, total - i);
+    if (i === 0) ctx.moveTo(x0, y0);
+    ctx.lineTo(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f);
+  }
+  ctx.stroke(); ctx.restore();
+  const fill = easeOut(seg(t, 1.1, 1.6));
+  if (fill > 0) {
+    ctx.save(); ctx.globalAlpha = fill; hexPath(cx, cy, R * 0.9);
+    const g = ctx.createLinearGradient(cx, cy - R, cx, cy + R); g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#c7d0ec"); ctx.fillStyle = g; ctx.fill(); ctx.restore();
+  }
+  const k = back(seg(t, 1.3, 1.9));                                 // the number lands with a little overshoot
+  if (k > 0) {
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k);
+    text(D.station.channel || "", 0, R * 0.42, `700 ${Math.round(R * 1.3)}px BC`, "#071a63", "center"); ctx.restore();
+  }
+  const gl = seg(t, 2.9, 3.5);                                       // a glint across the face
+  if (gl > 0 && gl < 1) {
+    ctx.save(); hexPath(cx, cy, R * 0.9); ctx.clip();
+    const x = cx - R + gl * 2 * R, sg = ctx.createLinearGradient(x - 60, 0, x + 60, 0);
+    sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(0.5, "rgba(255,255,255,0.85)"); sg.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = sg; ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R); ctx.restore();
+  }
+}
+
+window.renderAt = function (f) {
+  const t = f / D.fps, T = D.frames / D.fps;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  background(t);
+  const out = easeIn(seg(t, T - 0.7, T - 0.15));                     // the rush toward the camera
+  ctx.save(); ctx.translate(W / 2, H / 2); const z = 1 + out * 5; ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
+  const R = 150, cx = W / 2 - 300 * easeOut(seg(t, 1.8, 2.5)), cy = H / 2 - 20;
+  logo(t, cx, cy, R);
+  const ti = easeOut(seg(t, 2.0, 2.7));                              // call letters and NEWS on a rainbow rule
+  if (ti > 0) {
+    ctx.save(); ctx.globalAlpha = ti; const x = cx + R + 50 - (1 - ti) * 60;
+    text(D.station.call || "NEWS", x, cy + 30, "700 190px BC", "#ffffff", "left", 4);
+    ctx.fillStyle = rainbow(x, 0, x + 620, 0); ctx.fillRect(x, cy + 58, 620 * easeOut(seg(t, 2.2, 2.9)), 8);
+    text((D.station.label || "NEWS").toUpperCase(), x + 4, cy + 130, "500 64px BC", "rgba(255,255,255,0.9)", "left", 26);
+    ctx.restore();
+  }
+  const tg = seg(t, 2.8, 3.8);                                       // the tagline types in
+  if (tg > 0 && D.station.tagline) {
+    const s = D.station.tagline.toUpperCase(), n = Math.round(s.length * tg);
+    text(s.slice(0, n), W / 2, H - 170, "700 46px BC", "rgba(255,255,255,0.92)", "center", 8);
+  }
+  if (D.date) text(D.date.toUpperCase(), W / 2, H - 110, "500 34px BC", `rgba(160,200,255,${0.8 * seg(t, 3.2, 3.8)})`, "center", 6);
+  ctx.restore();
+  const flash = Math.max(easeIn(seg(t, T - 0.35, T)), easeOut(1 - seg(t, 0, 0.25)) * 0.0);
+  if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash})`; ctx.fillRect(0, 0, W, H); }
+  return document.getElementById("c").toDataURL("image/png");
+};
+window.init = async function (data) {
+  D = data; W = D.width || 1920; H = D.height || 1080; D.station = D.station || {};
+  const cv = document.getElementById("c"); cv.width = W; cv.height = H; ctx = cv.getContext("2d");
+  await Promise.all(["700 40px BC", "500 20px BC"].map(s => document.fonts.load(s)));
+  return document.fonts.check("700 40px BC");
+};
+</script></body></html>

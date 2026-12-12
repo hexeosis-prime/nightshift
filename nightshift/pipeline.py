@@ -527,6 +527,9 @@ def step_pick(project, st, on_event):
             c["src"] = project.rel(clean[-1])
         if len(clips) > 1 and project.cfg.get("mode") != "yolo":
             packet.append(project.rel(review.takes_sheet(project, c["id"])))
+    if project.cfg.get("kind") == "news":
+        from . import news as N
+        N.mark_speech(project, cut)                   # each clip's sound only where the anchor talks (no LTX music)
     if json.dumps(cut, sort_keys=True) != before:     # untouched cut keeps its mtime, so cut/finish can skip
         project.save("cut.json", cut)
     missing = [c["id"] for c in cut["shots"] if not c.get("src")]

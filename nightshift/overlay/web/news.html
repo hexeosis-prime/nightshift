@@ -133,13 +133,15 @@ function ticker(f) {
   ctx.restore();
 }
 
-window.renderAt = function (f) {
+window.renderAt = function (F) {
   ctx.clearRect(0, 0, W, H);
-  const tail = easeIn((f - (D.frames - 0.6 * D.fps)) / (0.6 * D.fps));
+  const f = F - (D.start_frame || 0);                 // nothing over the animated open: the studio graphics start after it
+  if (f < 0) return document.getElementById("c").toDataURL("image/png");
+  const tail = easeIn((F - (D.frames - 0.6 * D.fps)) / (0.6 * D.fps));
   ctx.save(); ctx.globalAlpha = 1 - tail;
   bug(f);
   let shown = 0;
-  for (const it of D.thirds) shown = Math.max(shown, strap(it, f));
+  for (const it of D.thirds) shown = Math.max(shown, strap(it, F));
   if (shown > 0 || D.ticker.length) logoBox(D.ticker.length ? 1 : shown);   // the logo box stays while the ticker runs
   ticker(f);
   ctx.restore();
