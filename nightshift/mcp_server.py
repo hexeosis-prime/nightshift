@@ -37,7 +37,8 @@ chars, world, framing (close|medium|wide), action, location, video (motion promp
 seed, still ('edit' = identity-edited from the character sheet), takes (best-of-N), arrive_frame, first_frame/last_frame, expr.
 Read docs/techniques.md in the repo for the craft (rescue first/last-frame, self-consistent last frames, relight edits).
 News segments: news_format, then news_create(script), then pipeline_run: the set pictures are the first frames, LTX speaks the
-lines, the station graphics are drawn over the cut.""" 
+lines, the station graphics are drawn over the cut. A recurring show (news_shows lists them, e.g. KHEXX 6 with Dan and
+Sarah): write only the episode, {"show": "khexx6", "title", "segments", "ticker"}.""" 
 
 ROOT = os.environ.get("NIGHTSHIFT_HOME")
 COMFY = {"url": os.environ.get("NIGHTSHIFT_COMFY_URL") or None, "dir": os.environ.get("NIGHTSHIFT_COMFY_DIR") or None}
@@ -177,8 +178,20 @@ def news_format() -> str:
 
 
 @server.tool()
+def news_shows() -> list:
+    """The recurring news shows on the GPU machine (e.g. khexx6: KHEXX 6 NEWS with Dan Mitchell and Sarah Carter): each with
+    its anchors and sets. To make an episode, call news_create with {"show": "<show>", "title": ..., "segments": [...],
+    "ticker": [...]}: the station, anchors, voices and set pictures come from the show."""
+    from . import news
+    if not ROOT:
+        raise ValueError("start the server with --project-root")
+    return news.list_shows(news.show_dirs(ROOT))
+
+
+@server.tool()
 def news_create(script: dict, name: str = "", assets: str = "", mode: str = "yolo") -> dict:
-    """Make a news project from a script in news_format's shape. assets: the folder on the GPU machine with the set pictures
+    """Make a news project from a script in news_format's shape (or an episode of a show from news_shows: "show": "khexx6"
+    plus title, segments and ticker). assets: the folder on the GPU machine with the set pictures
     and anchor sheets (default: the script's "assets", else next to the projects folder). mode: yolo (runs to the end) | director
     (stops at the video takes and the finished pass for the human). Then call pipeline_run(project)."""
     from . import news, studio

@@ -110,7 +110,29 @@ def check_tighten():
     print("ok   tighten: shots end just after the last word, reactions keep their beat")
 
 
+def check_show():
+    """An episode on top of a show file: same plan as the whole script; an episode can change one anchor field or add a set."""
+    d = tempfile.mkdtemp(prefix="ns_show_")
+    try:
+        show = {k: v for k, v in SCRIPT.items() if k not in ("title", "segments", "ticker")}
+        show["assets"] = "."
+        json.dump(show, open(os.path.join(d, "khexx6_show.json"), "w"))
+        ep = {"show": "khexx6", "title": "Episode 2", "segments": SCRIPT["segments"], "ticker": ["Pi refuses to end"],
+              "anchors": {"dan": {"manner": "sleepy"}}, "sets": {"extra": {"image": "x.png", "who": [], "framing": "wide"}}}
+        m = N.with_show(ep, assets=d)
+        assert m["title"] == "Episode 2" and m["assets"] == d and m["show_file"].endswith("khexx6_show.json")
+        assert m["anchors"]["dan"]["manner"] == "sleepy" and m["anchors"]["dan"]["look"] == SCRIPT["anchors"]["dan"]["look"]
+        assert "extra" in m["sets"] and set(SCRIPT["sets"]) <= set(m["sets"])
+        same = dict(ep); same.pop("anchors"); same.pop("sets")
+        assert [x["set"] for x in N.plan(N.with_show(same, assets=d))] == [x["set"] for x in N.plan(SCRIPT)]
+        assert N.with_show(SCRIPT) is SCRIPT
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    print("ok   show: an episode script on top of its show file")
+
+
 def main():
+    check_show()
     check_cuts()
     check_tighten()
     # planning: words to seconds, long reads cut at sentence ends across the speaker's cameras, hexe's layout

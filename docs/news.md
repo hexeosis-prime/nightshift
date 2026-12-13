@@ -63,3 +63,13 @@ The wide two-shot with Sarah's 6.3 s line came back as: the wide for 2 frames, a
 LTX makes 1280x768 (a half-size first pass, 640x384, then its latent upsampler doubles it); the cut takes the middle 1280x720 and the finish scales it 1.5x to 1920x1080. The crop loses nothing and the scale only magnifies what is there. In the wide two-shot a face is about 60 px across in LTX's frame (30 px in the first pass), so expressions and eyes are improvised at that size: Dan's grin in the last shot of geometry test 3 came out with odd eyes. A talking shot on a wide set now moves to a tighter set with the same people (`"framing": "medium"`, same `"who"`) when the script has one; the wide is for the establishing shot and shots without lines.
 
 The finish now re-makes any chunk older than the cut or its overlay chunk: a re-run after the edit was tightened had joined the old picture to the new sound.
+
+## Recurring shows (Dec 12)
+
+KHEXX 6 is a recurring show with Dan Mitchell and Sarah Carter. What stays the same lives in a show file next to the pictures (`khexx6-news/khexx6_show.json` on hexe's PC): station, anchors (look, voice and accent, manner, sheet), sets (every camera picture with who is in it and its framing), style, ticker label, clock, live, open, and `"assets": "."` (the show file's own folder). An episode is just:
+
+```json
+{"show": "khexx6", "title": "...", "segments": [...], "ticker": ["...", "..."]}
+```
+
+An episode can change one field of an anchor (`"anchors": {"dan": {"manner": "..."}}`) or add a set for itself; any other key it gives wins. By name, a show is found as `<name>_show.json` in the assets folder, or in ComfyUI's output folder and its subfolders. Over MCP, `news_shows()` lists the shows with their anchors and sets, and `news_create` takes an episode.

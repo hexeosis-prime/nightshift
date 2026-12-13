@@ -1,4 +1,8 @@
-"""News segments: a local news broadcast from a script (Dec 11). The set and the anchors come from pictures (hexe's KHEXX 6 set:
+"""Recurring shows: put what stays the same (station, anchors, sets, style, ticker_label, clock_time, live, open) in a show file
+next to the pictures, e.g. khexx6_show.json, and write each episode as {"show": "khexx6", "title": ..., "segments": [...],
+"ticker": [...]}: with_show() lays the episode over the show (an episode can change or add one anchor or set).
+
+News segments: a local news broadcast from a script (Dec 11). The set and the anchors come from pictures (hexe's KHEXX 6 set:
 close-ups, a two-shot, a wide, a profile, the newsroom, as first frames), LTX speaks the lines in each anchor's voice, the cut
 keeps every shot's own sound, and the graphics (station bug, name and title bars, headline strap, tagline, ticker, clock) are
 drawn in code over the finished picture (overlay/web/news.html), the same design every time.
@@ -255,13 +259,79 @@ def _find(script, base, rel):
     raise FileNotFoundError(f"news asset not found: {rel} (looked in {script.get('assets') or base})")
 
 
+SHOW_MERGE = ("station", "anchors", "sets")        # dicts an episode can add to or change one entry of
+
+
+def _show_file(name, dirs):
+    if os.path.isabs(name) and os.path.exists(name):
+        return name
+    names = [name] if name.endswith(".json") else [f"{name}_show.json", f"{name}.json"]
+    for d in dirs:
+        for n in names:
+            if d and os.path.exists(os.path.join(d, n)):
+                return os.path.join(d, n)
+    raise FileNotFoundError(f"news show '{name}' not found in {', '.join(d for d in dirs if d)}")
+
+
+def show_dirs(projects_root):
+    """Where shows are looked for by name: the folder holding the projects folder and its subfolders (ComfyUI's output
+    folder on hexe's PC, where khexx6-news/ sits next to nightshift/)."""
+    top = os.path.dirname(os.path.abspath(projects_root))
+    return [top] + sorted(os.path.join(top, d) for d in os.listdir(top) if os.path.isdir(os.path.join(top, d)))
+
+
+def list_shows(dirs):
+    out = []
+    for d in dirs:
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if f.endswith("_show.json"):
+                try:
+                    sh = json.load(open(os.path.join(d, f), encoding="utf-8"))
+                except ValueError:
+                    continue
+                out.append({"show": f[:-len("_show.json")], "file": os.path.join(d, f),
+                            "station": " ".join(str(sh.get("station", {}).get(k, "")) for k in ("call", "channel", "label")).strip(),
+                            "anchors": {k: a.get("name", k) for k, a in sh.get("anchors", {}).items()},
+                            "sets": {k: {"who": v.get("who", []), "framing": v.get("framing")} for k, v in sh.get("sets", {}).items()}})
+    return out
+
+
+def with_show(script, assets=None, search=()):
+    """An episode script on top of its show (Dec 12, KHEXX 6 as a recurring show): "show": a show file (a path, or a
+    name looked up as <name>_show.json in the assets folder). The show holds what stays the same from episode to episode:
+    station, anchors (look, voice, manner, sheet), sets (the pictures), style, ticker_label, clock_time, live, open,
+    assets ("." = the show file's own folder). The episode gives the title, segments and ticker, and can change or add
+    one station field, anchor or set; any other key it gives wins. Returns a new dict; a script without "show" comes back
+    as it is."""
+    if not script.get("show"):
+        return script
+    path = _show_file(script["show"], [assets, script.get("assets"), *search, os.getcwd()])
+    show = json.load(open(path, encoding="utf-8"))
+    out = json.loads(json.dumps(show))
+    if out.get("assets") in (None, "", "."):
+        out["assets"] = os.path.dirname(os.path.abspath(path))
+    elif not os.path.isabs(out["assets"]):
+        out["assets"] = os.path.join(os.path.dirname(os.path.abspath(path)), out["assets"])
+    for k, v in script.items():
+        if k in SHOW_MERGE and isinstance(v, dict):
+            merged = dict(out.get(k) or {})
+            for kk, vv in v.items():
+                merged[kk] = dict(merged.get(kk) or {}, **vv) if isinstance(vv, dict) and isinstance(merged.get(kk), dict) else vv
+            out[k] = merged
+        elif k != "show":
+            out[k] = v
+    out["show_file"] = path
+    return out
+
+
 def create(root, script, comfy_url=None, comfy_dir=None, mode="yolo", assets=None):
     """A news project from a script: the pictures copied into refs/news/, the anchors as characters (their sheets score the
     takes), one ff shot per planned shot with its set picture as the first frame, the news graphics on, LTX's own sound."""
     from . import project as P
     if isinstance(script, str):
         script = json.load(open(script, encoding="utf-8"))
-    base = assets or script.get("assets") or os.path.dirname(os.path.abspath(root))
+    script = with_show(script, assets, search=show_dirs(os.path.dirname(os.path.abspath(root))))
+    base = (assets if not script.get("show_file") else None) or script.get("assets") or os.path.dirname(os.path.abspath(root))
     p = P.init(root, os.path.basename(root), comfy_url, comfy_dir, mode=mode, skip=("refs/README.md", "README.md"))
     os.makedirs(p.path("refs", "news"), exist_ok=True)
 
