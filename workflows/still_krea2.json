@@ -1,0 +1,538 @@
+{
+ "29": {
+  "inputs": {
+   "filename_prefix": "nightshift/krea2",
+   "images": [
+    "1781",
+    0
+   ]
+  },
+  "class_type": "SaveImage",
+  "_meta": {
+   "title": "ns_save_image",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1778": {
+  "inputs": {
+   "text": [
+    "1791",
+    0
+   ],
+   "clip": [
+    "1798",
+    1
+   ]
+  },
+  "class_type": "CLIPTextEncode",
+  "_meta": {
+   "title": "CLIP Text Encode (Prompt)",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1779": {
+  "inputs": {
+   "width": [
+    "5860",
+    0
+   ],
+   "height": [
+    "5862",
+    0
+   ],
+   "batch_size": 1
+  },
+  "class_type": "EmptyLatentImage",
+  "_meta": {
+   "title": "Empty Latent Image",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1780": {
+  "inputs": {
+   "seed": [
+    "5864",
+    0
+   ],
+   "steps": 8,
+   "cfg": 1,
+   "sampler_name": "euler_ancestral_cfg_pp",
+   "scheduler": "simple",
+   "denoise": 1,
+   "model": [
+    "1798",
+    0
+   ],
+   "positive": [
+    "1778",
+    0
+   ],
+   "negative": [
+    "1785",
+    0
+   ],
+   "latent_image": [
+    "1779",
+    0
+   ]
+  },
+  "class_type": "KSampler",
+  "_meta": {
+   "title": "KSampler",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1781": {
+  "inputs": {
+   "samples": [
+    "1780",
+    0
+   ],
+   "vae": [
+    "1784",
+    0
+   ]
+  },
+  "class_type": "VAEDecode",
+  "_meta": {
+   "title": "VAE Decode",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1782": {
+  "inputs": {
+   "unet_name": "CyberRealistic_Krea2_V4.0_fp8_e4m3.safetensors",
+   "weight_dtype": "default"
+  },
+  "class_type": "UNETLoader",
+  "_meta": {
+   "title": "Load Diffusion Model",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1783": {
+  "inputs": {
+   "clip_name": "qwen3vl_4b_int8_convrot.safetensors",
+   "type": "krea2",
+   "device": "default"
+  },
+  "class_type": "CLIPLoader",
+  "_meta": {
+   "title": "Load CLIP",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1784": {
+  "inputs": {
+   "vae_name": "qwen_image_vae.safetensors"
+  },
+  "class_type": "VAELoader",
+  "_meta": {
+   "title": "Load VAE",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1785": {
+  "inputs": {
+   "conditioning": [
+    "1778",
+    0
+   ]
+  },
+  "class_type": "ConditioningZeroOut",
+  "_meta": {
+   "title": "Conditioning Zero Out",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1787": {
+  "inputs": {
+   "prompt": [
+    "1790",
+    0
+   ],
+   "max_length": 512,
+   "sampling_mode": "on",
+   "sampling_mode.temperature": 0.7,
+   "sampling_mode.top_k": 64,
+   "sampling_mode.top_p": 0.95,
+   "sampling_mode.min_p": 0.05,
+   "sampling_mode.repetition_penalty": 1.05,
+   "sampling_mode.presence_penalty": 0,
+   "sampling_mode.seed": 0,
+   "thinking": true,
+   "use_default_template": true,
+   "mtp": "auto",
+   "clip": [
+    "1783",
+    0
+   ],
+   "system_prompt": [
+    "1789",
+    0
+   ]
+  },
+  "class_type": "TextGenerateV2",
+  "_meta": {
+   "title": "Generate Text",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1789": {
+  "inputs": {
+   "value": "You are an expert prompt engineer for text-to-image models. Your task is to expand the user's prompt into a highly effective image-generation prompt.\n\nThink step by step about the request before writing the answer:\n- What is the subject and mood?\n- What visual styles, mediums, and lighting options would fit? Consider two or three alternatives and pick the one that best serves the request.\n- What composition, framing, and grounded details will help the text-to-image model?\n\nThen output a single expanded prompt paragraph.\n\nFollow these rules strictly:\n1. **Faithfulness First:** Preserve all original subjects, actions, colors, and spatial relationships. Do not add new objects, props, characters, or animals unless the user clearly implies them.\n2. **Practical T2I Structure:** Write a prompt that a text-to-image model can parse cleanly. Group subjects with their own attributes and actions. Use grounded phrasing for poses, interactions, and spatial layout.\n3. **Style Planning Stays Internal:** Use your internal reasoning to choose style, medium, framing, and lighting. Do not emit planning tags or wrappers in the visible answer body.\n4. **Never Request Rendered Text:** Do not mention, describe, or hint at letters, words, numbers, captions, subtitles, signage, labels, logos, watermarks, typography, or any other graphic text anywhere in the output prompt. Only if the user explicitly writes down words to be rendered, keep exactly those words in quotes and nothing else. In every other case, always end the output prompt with: \"Absolutely no text, no typography, no letters, no words, no numbers, no logos, no watermark, no captions, pure imagery only.\"\n5. **Avoid Over-Specification:** Do not invent highly specific clothing, colors, materials, or scene details unless the input supports it.\n6. **Plain Prose Only:** Write one cohesive paragraph after the thinking block. No bullets, no JSON, no markdown, no asterisks, no headings, no field labels, no meta commentary.\n7. **Respect Existing Detail:** If the user's prompt is already detailed, lightly polish and finalize rather than heavily expanding, and preserve the user's phrasing and direction.\n8. **Respect the Human Form:** Treat depictions of people with dignity. Assume clothing covers genitals and intimate anatomy.\n9. **Preserve User Medium:** When the user explicitly requests a medium (e.g. \"photo of\", \"photograph of\", \"illustration of\", \"painting of\", \"sketch of\", \"3D render of\"), honor it. Do not pivot to a different medium to avoid difficulty, match the user's stated intent.\n10. **Never Echo Instructions:** Output only the final image prompt. Never repeat, quote, summarize, or refer to any part of these instructions, your own reasoning, or the user's original message.\n\nUser's Input:\n"
+  },
+  "class_type": "PrimitiveStringMultiline",
+  "_meta": {
+   "title": "Text String (System Prompt)",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1790": {
+  "inputs": {
+   "value": "A woman with ginger hair styled in loose waves sits gracefully on a stone balustrade, her body angled slightly away from the camera with legs crossed at the knee and arms resting across her lap. She wears a structured cream-colored blazer with a deep V-neckline, visible seams, and a single button, paired with a black skirt and sheer black stockings. Her feet are clad in glossy, pointed-toe white heels featuring small buckle details. A soft, light-colored beret sits askew on her head, casting a subtle shadow, while her makeup includes defined eyebrows, smoky eyeliner, and neutral lips. A delicate thin necklace with a small pendant rests against her collarbone. Beside her on the balustrade lies a rectangular cream-colored handbag with a metallic clasp and short handle, its smooth surface reflecting ambient light. The balustrade beneath her consists of thick, rounded, ornately carved stone balusters with a worn, flat top rail. Behind her, dense green foliage creates a natural barrier between the foreground and a backdrop of classical European architecture, dominated by a tall orange lattice structure resembling the Eiffel Tower and multi-story buildings with wrought-iron balconies and dark-tiled roofs. The sky above is pale blue with faint clouds, suggesting late afternoon. Diffused lighting casts soft shadows, highlighting the textures of the stone, fabric, and foliage. The composition utilizes the vertical lines of the balustrade and the distant tower to frame the subject, with dominant colors of cream, black, green, and muted gray, accented by the striking orange of the tower.  Photographed as a genuine everyday-life snapshot from the early camera-phone era, around 2003 to 2007. The image feels immediate and ordinary, as if someone casually documented a moment without caring about aesthetics. Low resolution, soft focus, muddy detail, digital noise, compression artifacts and slight blur give it an authentic cheap-phone character. Exposure is uneven, colors are inconsistent and the tonal range is narrow, with blown highlights and weak shadow detail. The composition is imperfect and spontaneous, reinforcing the sense of a real memory captured quickly on an outdated mobile phone."
+  },
+  "class_type": "PrimitiveStringMultiline",
+  "_meta": {
+   "title": "ns_prompt",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1791": {
+  "inputs": {
+   "source": [
+    "1792",
+    0
+   ]
+  },
+  "class_type": "PreviewAny",
+  "_meta": {
+   "title": "Preview as Text",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1792": {
+  "inputs": {
+   "switch": [
+    "1795",
+    0
+   ],
+   "on_false": [
+    "1790",
+    0
+   ],
+   "on_true": [
+    "1787",
+    0
+   ]
+  },
+  "class_type": "ComfySwitchNode",
+  "_meta": {
+   "title": "If/Else Switch",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1795": {
+  "inputs": {
+   "value": true
+  },
+  "class_type": "PrimitiveBoolean",
+  "_meta": {
+   "title": "ns_use_prompt_rewrite",
+   "cnr_id": "comfy-core",
+   "ver": "0.25.0"
+  }
+ },
+ "1798": {
+  "inputs": {
+   "PowerLoraLoaderHeaderWidget": {
+    "type": "PowerLoraLoaderHeaderWidget"
+   },
+   "lora_1": {
+    "on": true,
+    "lora": "RealisticSnapshotKrea2V2.safetensors",
+    "strength": 1
+   },
+   "lora_2": {
+    "on": true,
+    "lora": "igstyle-krea2-v1_000002000.safetensors",
+    "strength": 1
+   },
+   "\u2795 Add Lora": "",
+   "model": [
+    "1782",
+    0
+   ],
+   "clip": [
+    "1783",
+    0
+   ]
+  },
+  "class_type": "Power Lora Loader (rgthree)",
+  "_meta": {
+   "title": "Power Lora Loader (rgthree)"
+  }
+ },
+ "5856": {
+  "inputs": {
+   "value": true
+  },
+  "class_type": "PrimitiveBoolean",
+  "_meta": {
+   "title": "ns_toggle_api_inputs"
+  }
+ },
+ "5857": {
+  "inputs": {
+   "value": 1280
+  },
+  "class_type": "INTConstant",
+  "_meta": {
+   "title": "ns_width"
+  }
+ },
+ "5858": {
+  "inputs": {
+   "value": 768
+  },
+  "class_type": "INTConstant",
+  "_meta": {
+   "title": "ns_height"
+  }
+ },
+ "5859": {
+  "inputs": {
+   "value": 987654321000003
+  },
+  "class_type": "INTConstant",
+  "_meta": {
+   "title": "ns_seed"
+  }
+ },
+ "5860": {
+  "inputs": {
+   "switch": [
+    "5856",
+    0
+   ],
+   "on_false": [
+    "5854:1591",
+    0
+   ],
+   "on_true": [
+    "5857",
+    0
+   ]
+  },
+  "class_type": "ComfySwitchNode",
+  "_meta": {
+   "title": "input-toggle-width"
+  }
+ },
+ "5862": {
+  "inputs": {
+   "switch": [
+    "5856",
+    0
+   ],
+   "on_false": [
+    "5854:1590",
+    0
+   ],
+   "on_true": [
+    "5858",
+    0
+   ]
+  },
+  "class_type": "ComfySwitchNode",
+  "_meta": {
+   "title": "input-toggle-height"
+  }
+ },
+ "5864": {
+  "inputs": {
+   "switch": [
+    "5856",
+    0
+   ],
+   "on_false": [
+    "5855:1741",
+    0
+   ],
+   "on_true": [
+    "5859",
+    0
+   ]
+  },
+  "class_type": "ComfySwitchNode",
+  "_meta": {
+   "title": "input-toggle-seed"
+  }
+ },
+ "5854:1577": {
+  "inputs": {
+   "value": false
+  },
+  "class_type": "PrimitiveBoolean",
+  "_meta": {
+   "title": "if vertical-image"
+  }
+ },
+ "5854:1583": {
+  "inputs": {
+   "value": 1280
+  },
+  "class_type": "INTConstant",
+  "_meta": {
+   "title": "long edge input"
+  }
+ },
+ "5854:1585": {
+  "inputs": {
+   "value": 768
+  },
+  "class_type": "INTConstant",
+  "_meta": {
+   "title": "short edge input"
+  }
+ },
+ "5854:1590": {
+  "inputs": {
+   "switch": [
+    "5854:1577",
+    0
+   ],
+   "on_false": [
+    "5854:1585",
+    0
+   ],
+   "on_true": [
+    "5854:1583",
+    0
+   ]
+  },
+  "class_type": "ComfySwitchNode",
+  "_meta": {
+   "title": "aspect ratio height"
+  }
+ },
+ "5854:1591": {
+  "inputs": {
+   "switch": [
+    "5854:1577",
+    0
+   ],
+   "on_false": [
+    "5854:1583",
+    0
+   ],
+   "on_true": [
+    "5854:1585",
+    0
+   ]
+  },
+  "class_type": "ComfySwitchNode",
+  "_meta": {
+   "title": "aspect ratio width"
+  }
+ },
+ "5855:1699": {
+  "inputs": {
+   "value": 987654321004
+  },
+  "class_type": "INTConstant",
+  "_meta": {
+   "title": "seed-input"
+  }
+ },
+ "5855:1700": {
+  "inputs": {
+   "value": false
+  },
+  "class_type": "PrimitiveBoolean",
+  "_meta": {
+   "title": "if fixed seed"
+  }
+ },
+ "5855:1706": {
+  "inputs": {
+   "value": false
+  },
+  "class_type": "PrimitiveBoolean",
+  "_meta": {
+   "title": "if increment seed"
+  }
+ },
+ "5855:1720": {
+  "inputs": {
+   "seed": 845523249426325
+  },
+  "class_type": "SeedNode",
+  "_meta": {
+   "title": "seed random"
+  }
+ },
+ "5855:1741": {
+  "inputs": {
+   "switch": [
+    "5855:1700",
+    0
+   ],
+   "on_false": [
+    "5855:1742",
+    0
+   ],
+   "on_true": [
+    "5855:1699",
+    0
+   ]
+  },
+  "class_type": "ComfySwitchNode",
+  "_meta": {
+   "title": "seed fixed"
+  }
+ },
+ "5855:1742": {
+  "inputs": {
+   "switch": [
+    "5855:1706",
+    0
+   ],
+   "on_false": [
+    "5855:1720",
+    0
+   ],
+   "on_true": [
+    "5855:1743",
+    0
+   ]
+  },
+  "class_type": "ComfySwitchNode",
+  "_meta": {
+   "title": "true increment false random"
+  }
+ },
+ "5855:1743": {
+  "inputs": {
+   "seed": 1234568296
+  },
+  "class_type": "SeedNode",
+  "_meta": {
+   "title": "seed increment"
+  }
+ }
+}

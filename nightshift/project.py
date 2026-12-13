@@ -55,7 +55,9 @@ DEFAULTS = {
 #   aspect       16:9 or 9:16 (stills, edits, video renders, crop and delivery size all follow)
 #   image_model  flux3 (the default) = FLUX 3 Image Klein through hexe's all-in-one graph; flux2 = Flux 2 Klein 9B (the first video)
 #                (img_flux3: stills and identity edits, distilled model, 15-16 steps); flux3_split = the earlier per-job graphs
-#   image_rewrite  {"still": false, "edit": false, "sheet": true}: the FLUX 3 prompt upsampler per job kind (img_flux3 only)
+#   image_rewrite  {"still": false, "edit": false, "sheet": true, "place": true}: the prompt rewriter per job kind
+#   place_model  krea2 (written into new projects from Dec 12): stills with no one in them use Krea 2 Turbo
+#                (workflows/still_krea2); leave it out to make places with the image_model's still graph
 #   frames_from_sheet  character frames made straight from the sheet (default: true when the edit graph is img_flux3)
 #   face_min  {"close": 0.5, "medium": 0.45, "wide": 0.3}: below this, a frame from the sheet gets two more seeds
 PROFILES = {
@@ -224,6 +226,8 @@ class Project:
         for k, (table, default) in {"profile": (PROFILES, "full"), "aspect": (ASPECTS, None), "image_model": (IMAGE_MODELS, "flux3")}.items():
             if file_cfg.get(k) is not None and file_cfg[k] not in table:   # the bad value must not leak into cfg either
                 self.cfg.pop(k, None) if default is None else self.cfg.update({k: default})
+        if self.cfg.get("place_model") == "krea2" and "place" not in (file_cfg.get("workflows") or {}):
+            self.cfg["workflows"] = dict(self.cfg["workflows"], place="still_krea2")   # places (no one in frame) from Krea 2
         if file_cfg.get("aspect") in ASPECTS:   # the aspect owns the sizes: an old project.json's 16:9 sizes must not win over "aspect": "9:16"
             self.cfg.update(ASPECTS[file_cfg["aspect"]])
         self.name = self.cfg.get("name") or os.path.basename(self.root)
@@ -414,5 +418,6 @@ def init(root, name=None, comfy_url=None, comfy_dir=None, template=None, mode="d
         cfg["comfy"]["dir"] = comfy_dir
     cfg["mode"] = mode
     cfg.setdefault("image_model", image_model)      # written down, so a later change of the default can't switch it
+    cfg.setdefault("place_model", "krea2")          # Dec 12: new projects make places with Krea 2 (older ones stay on FLUX)
     _dump(cfg, os.path.join(root, "project.json"))
     return Project(root)

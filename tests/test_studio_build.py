@@ -5,7 +5,32 @@ from nightshift import studio, build as B
 from nightshift.project import Project
 
 
+def check_places():
+    """Dec 12: new projects make places (stills with no one in them) with Krea 2, worded positively, the rewriter told to keep
+    the place, the light and the emptiness; a project made before (no place_model) keeps FLUX for them."""
+    d = tempfile.mkdtemp(); cd = os.path.join(d, "ComfyUI")
+    os.makedirs(os.path.join(cd, "input")); os.makedirs(os.path.join(cd, "output"))
+    form = {"name": "t", "length": "short", "aspect": "16:9", "image_model": "flux3", "mode": "yolo", "scenes": ["desert-highway", "snow-motel", "living-room"],
+            "comfy_url": "http://127.0.0.1:1", "comfy_dir": cd, "song": {"source": "generate"},
+            "character": {"noun": "woman", "look": "late twenties, curly red hair", "outfit": "a denim jacket"}}
+    p = Project(studio.create(os.path.join(cd, "output", "nightshift", "t"), form).root)
+    assert p.cfg.get("place_model") == "krea2" and p.cfg["workflows"].get("place") == "still_krea2", p.cfg.get("workflows")
+    b = B.Builder(p)
+    s = dict(next(x for x in b.shots if x["mode"] in B.STILL_MODES), chars=[], id="zz", action="an empty room with no people, no text")
+    job = json.load(open(b.still_job(s) if os.path.isabs(b.still_job(s)) else p.path(b.still_job(s))))
+    prm = next(v["inputs"]["value"] for v in job.values() if v.get("_meta", {}).get("title") == "ns_prompt")
+    sysp = next(v["inputs"]["value"] for v in job.values() if "System Prompt" in v.get("_meta", {}).get("title", ""))
+    assert "no people" not in prm.lower() and "no text" not in prm.lower() and "deserted" in prm, prm
+    assert "never by naming people" in sysp
+    assert any(v["class_type"] == "SaveImage" for v in job.values())
+    cfg = json.load(open(p.path("project.json"))); cfg.pop("place_model"); json.dump(cfg, open(p.path("project.json"), "w"))
+    p2 = Project(p.root)
+    assert "place" not in p2.cfg["workflows"], p2.cfg["workflows"]
+    print("ok   places: Krea 2 in new projects, worded positively;", prm[:140], "...")
+
+
 def main():
+    check_places()
     for scenes in (["night-avenue"], ["desert-highway", "snow-motel", "living-room"]):
         for model in ("flux3", "flux2"):
             d = tempfile.mkdtemp(); cd = os.path.join(d, "ComfyUI")

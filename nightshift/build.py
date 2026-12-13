@@ -58,6 +58,21 @@ LTX_REWRITE_KEEP = ("Keep the shot scale the request names (close-up, medium sho
                     "golden light, animals or people it doesn't mention.")
 
 
+PLACE_REWRITE_KEEP = ("\n\nKeep exactly what the user gives for the place, the time of day, the color and direction of the light, "
+                      "and whether the place is empty. Describe an empty place by what is there (bare floor, empty stools, a closed "
+                      "room), never by naming people or saying 'no people'. Do not add text, signs with words, or lists of things "
+                      "to avoid.")
+_NOBODY = re.compile(r"(,?\s*(with\s+)?(no|without)\s+(people|one|person|persons|humans|crowd|figures)\b|\bempty of people\b|\bnobody(\s+(around|here|present|in sight))?\b)", re.I)
+_NO_TEXT = re.compile(r"(,?\s*(no|without)\s+(text|letters|logos?|watermarks?|signs?|writing)(\s*(,|or|and)\s*(no\s+)?(text|letters|logos?|watermarks?|signs?|writing))*)", re.I)
+
+
+def _positive(text):
+    """Negations Krea can't use: 'no people' becomes 'deserted', 'no text, no logos' goes."""
+    t = _NOBODY.sub(", deserted", text or "")
+    t = _NO_TEXT.sub("", t)
+    return re.sub(r"\s*,\s*,", ",", re.sub(r"^\s*,\s*", "", t)).strip()
+
+
 class Builder:
     def __init__(self, project: Project, shots_name="shots_resolved.json", picks=None):
         self.p = project
@@ -94,6 +109,8 @@ class Builder:
         return (self.canon.get("worlds") or {}).get(self.world(s), {})
 
     def default_model(self, s):
+        if not s.get("chars") and "place" in self.p.cfg["workflows"] and not s.get("still"):
+            return "krea"                                   # places come from Krea 2 (still_krea2's one output)
         return self.world_cfg(s).get("still_model") or self.canon.get("still_model", "flux")
 
     def names(self, text, s):
@@ -184,10 +201,27 @@ class Builder:
             wf.use_refs(refs)
         wf.try_set("prompt_enhancer", bool((self.p.cfg.get("image_rewrite") or {}).get(kind, kind == "sheet")))
 
+    def place_caption(self, s, action, loc, framing):
+        """Krea 2 places (Dec 12 tests): the place, the time and the light first, the details after, emptiness said by what is
+        there. Krea runs at cfg 1 with the negative zeroed, so 'no people' only puts people in the picture."""
+        shot = {"close": "Close-up", "medium": "Medium shot", "wide": "Wide shot"}.get(framing, "Shot")
+        light = s.get("light") or self.world_cfg(s).get("light") or ""
+        look = s.get("style") or self.world_cfg(s).get("style") or self.canon.get("style") or "documentary photograph, natural film grain"
+        parts = [f"{shot} of {_positive(loc)}" if loc else f"{shot}.", _positive(light), _positive(action),
+                 "The place is deserted and quiet, only the light and the room.", f"{look}."]
+        parts = [p.strip().rstrip(".") for p in parts if p and p.strip()]
+        return " ".join(p[0].upper() + p[1:] + "." for p in parts)
+
     def still_job(self, s):
-        wf = self.p.workflow("still")
+        place = not s.get("chars") and "place" in self.p.cfg["workflows"]
+        wf = self.p.workflow("place" if place else "still")
         wf.apply_defaults()
         self.flux3_mode(wf, "still")
+        if place:
+            rewrite = bool((self.p.cfg.get("image_rewrite") or {}).get("place", True))
+            wf.try_set("prompt_enhancer", rewrite)
+            if rewrite:
+                wf.append("rewrite_system", PLACE_REWRITE_KEEP)
         chars = [self.char(c) for c in s.get("chars", [])]
         loc = (s.get("location") or self.world_cfg(s).get("location") or self.canon.get("location", "")) + \
               (", " + s["location_extra"] if s.get("location_extra") else "")
@@ -201,7 +235,9 @@ class Builder:
             fem, male = (ch.get("count") or {}).get("female", 0), (ch.get("count") or {}).get("male", 0)
         else:
             action = s.get("action", "")
-        if wf.has("person"):
+        if wf.spec.get("prompt_style") == "place":
+            wf.set("prompt", self.place_caption(s, action, loc, framing))
+        elif wf.has("person"):
             wf.set("person", person)
             wf.set("outfit", outfit)
             wf.set("action", action)
@@ -225,7 +261,7 @@ class Builder:
         wf.seed(s["seed"])
         never = ", ".join([c.get("never", "") for c in chars if c.get("never")] + ([self.canon["never_common"]] if self.canon.get("never_common") else []))
         if never:
-            wf.append("negative", ", " + never)
+            wf.append("negative", ", " + never)      # (a graph with no negative, like Krea's, skips this)
         label = self.still_label(s)
         keep = label if label in wf.outputs() else (s.get("edit_base") if s.get("edit_base") in wf.outputs() else self.default_model(s))
         if keep not in wf.outputs():
