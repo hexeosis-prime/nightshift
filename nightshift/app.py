@@ -699,6 +699,7 @@ def handler(app):
                                        "default_tone": studio.DEFAULT_TONE,
                                        "default_lyrics": studio.DEFAULT_LYRICS, "busy": (app.busy() or {}).get("project"),
                                        "grades": studio.GRADES,
+                                       "place_looks": {k: {"label": v["label"], "blurb": v["blurb"]} for k, v in studio.B.KREA_LOOKS.items()},
                                        "agent_lengths": {k: v["label"] for k, v in agent.LENGTHS.items()}})
                 if parts == ["api", "agent", "settings"]:
                     return self._json(app.agent_settings())

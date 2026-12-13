@@ -12,8 +12,9 @@ def check_places():
     os.makedirs(os.path.join(cd, "input")); os.makedirs(os.path.join(cd, "output"))
     form = {"name": "t", "length": "short", "aspect": "16:9", "image_model": "flux3", "mode": "yolo", "scenes": ["desert-highway", "snow-motel", "living-room"],
             "comfy_url": "http://127.0.0.1:1", "comfy_dir": cd, "song": {"source": "generate"},
-            "character": {"noun": "woman", "look": "late twenties, curly red hair", "outfit": "a denim jacket"}}
+            "character": {"noun": "woman", "look": "late twenties, curly red hair", "outfit": "a denim jacket"}, "place_look": "lomo"}
     p = Project(studio.create(os.path.join(cd, "output", "nightshift", "t"), form).root)
+    assert p.cfg.get("place_look") == "lomo"
     assert p.cfg.get("place_model") == "krea2" and p.cfg["workflows"].get("place") == "still_krea2", p.cfg.get("workflows")
     b = B.Builder(p)
     s = dict(next(x for x in b.shots if x["mode"] in B.STILL_MODES), chars=[], id="zz", action="an empty room with no people, no text")
@@ -23,6 +24,19 @@ def check_places():
     assert "no people" not in prm.lower() and "no text" not in prm.lower() and "deserted" in prm, prm
     assert "never by naming people" in sysp
     assert any(v["class_type"] == "SaveImage" for v in job.values())
+    # looks: the checkpoint and LoRAs swapped, the trigger as the last words after the rewriter, ink wash with the rewriter off
+    def look_job(name):
+        b2 = B.Builder(Project(p.root)); s2 = dict(s, place_look=name)
+        jp = b2.still_job(s2); return json.load(open(jp if os.path.isabs(jp) else p.path(jp)))
+    snap, lomo, ink = look_job("snapshot"), look_job("lomo"), look_job("inkwash")
+    loras = lambda j: [v["lora"] for k, v in j["1798"]["inputs"].items() if k.startswith("lora_")]
+    sw = lambda j: any(v.get("class_type") == "TextGenerateV2" for v in j.values())   # the rewriter is in the job only when on
+    assert loras(snap) == ["RealisticSnapshotKrea2V2.safetensors", "igstyle-krea2-v1_000002000.safetensors"] and "ns_trigger" not in snap
+    assert lomo["1782"]["inputs"]["unet_name"].startswith("gonzaLomo") and loras(lomo) == ["krea2_sunsetblur.safetensors"] and sw(lomo) is True
+    assert lomo["ns_trigger"]["inputs"]["string_b"] == "ethereal motion blur style" and lomo["1778"]["inputs"]["text"] == ["ns_trigger", 0]
+    assert ink["1782"]["inputs"]["unet_name"].startswith("CyberRealistic") and loras(ink) == ["krea2_darkbrush.safetensors"]
+    assert sw(ink) is False and ink["ns_trigger"]["inputs"]["string_b"] == "monochrome ink wash style"
+    print("ok   place looks: snapshot / lomo (trigger after the rewriter) / inkwash (rewriter off)")
     cfg = json.load(open(p.path("project.json"))); cfg.pop("place_model"); json.dump(cfg, open(p.path("project.json"), "w"))
     p2 = Project(p.root)
     assert "place" not in p2.cfg["workflows"], p2.cfg["workflows"]

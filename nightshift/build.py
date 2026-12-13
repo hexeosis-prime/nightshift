@@ -62,6 +62,23 @@ PLACE_REWRITE_KEEP = ("\n\nKeep exactly what the user gives for the place, the t
                       "and whether the place is empty. Describe an empty place by what is there (bare floor, empty stools, a closed "
                       "room), never by naming people or saying 'no people'. Do not add text, signs with words, or lists of things "
                       "to avoid.")
+# Krea 2 looks for places (Dec 12 grid: five looks on the same three places, then the LoRA trigger words). A look swaps the
+# checkpoint and the LoRAs in hexe's Krea graph and adds its trigger as the very last words, after the rewriter (the
+# rewriter's long photographic paragraph drowned a trigger given before it). Style looks turn the rewriter off: ink wash
+# only came through with a short prompt. "rewrite" in a look loses to an explicit image_rewrite.place in project.json.
+_CYBER, _LOMO = "CyberRealistic_Krea2_V4.0_fp8_e4m3.safetensors", "gonzaLomoKrea2_v50_fp8.safetensors"
+KREA_LOOKS = {
+    "snapshot": {"label": "Snapshot", "blurb": "clean, warm, true to life", "unet": _CYBER,
+                 "loras": [["RealisticSnapshotKrea2V2.safetensors", 1.0], ["igstyle-krea2-v1_000002000.safetensors", 1.0]],
+                 "trigger": "", "rewrite": True},
+    "lomo": {"label": "Lomo blur", "blurb": "film photo: dark edges, contrast, soft dreamy blur", "unet": _LOMO,
+             "loras": [["krea2_sunsetblur.safetensors", 1.0]], "trigger": "ethereal motion blur style", "rewrite": True},
+    "inkwash": {"label": "Ink wash", "blurb": "black ink wash painting, haunted and burnt, only the lights in color",
+                "unet": _CYBER, "loras": [["krea2_darkbrush.safetensors", 1.0]], "trigger": "monochrome ink wash style",
+                "rewrite": False},
+}
+DEFAULT_LOOK = "snapshot"
+
 _NOBODY = re.compile(r"(,?\s*(with\s+)?(no|without)\s+(people|one|person|persons|humans|crowd|figures)\b|\bempty of people\b|\bnobody(\s+(around|here|present|in sight))?\b)", re.I)
 _NO_TEXT = re.compile(r"(,?\s*(no|without)\s+(text|letters|logos?|watermarks?|signs?|writing)(\s*(,|or|and)\s*(no\s+)?(text|letters|logos?|watermarks?|signs?|writing))*)", re.I)
 
@@ -201,6 +218,27 @@ class Builder:
             wf.use_refs(refs)
         wf.try_set("prompt_enhancer", bool((self.p.cfg.get("image_rewrite") or {}).get(kind, kind == "sheet")))
 
+    def place_look(self, s):
+        """The Krea look for this place: the shot's, its world's (place's), then the project's place_look; snapshot if none."""
+        name = s.get("place_look") or self.world_cfg(s).get("place_look") or self.p.cfg.get("place_look") or DEFAULT_LOOK
+        return dict(KREA_LOOKS.get(name) or KREA_LOOKS[DEFAULT_LOOK], name=name if name in KREA_LOOKS else DEFAULT_LOOK)
+
+    def apply_look(self, wf, look):
+        if wf.has("model"):
+            wf.set("model", look["unet"])
+        if wf.has("lora_loader"):
+            node = wf.graph[wf.spec["roles"]["lora_loader"]["node"]]["inputs"]
+            for k in [k for k in node if k.startswith("lora_")]:
+                node.pop(k)
+            for i, (name, strength) in enumerate(look["loras"], 1):
+                node[f"lora_{i}"] = {"on": True, "lora": name, "strength": float(strength)}
+        if look.get("trigger") and wf.has("encode_text"):     # last words, after the rewriter
+            t = wf.spec["roles"]["encode_text"]
+            enc = wf.graph[t["node"]]["inputs"]
+            wf.graph["ns_trigger"] = {"class_type": "StringConcatenate", "_meta": {"title": f"nightshift: look trigger ({look['name']})"},
+                                      "inputs": {"string_a": enc[t["input"]], "string_b": look["trigger"], "delimiter": ", "}}
+            enc[t["input"]] = ["ns_trigger", 0]
+
     def place_caption(self, s, action, loc, framing):
         """Krea 2 places (Dec 12 tests): the place, the time and the light first, the details after, emptiness said by what is
         there. Krea runs at cfg 1 with the negative zeroed, so 'no people' only puts people in the picture."""
@@ -218,10 +256,12 @@ class Builder:
         wf.apply_defaults()
         self.flux3_mode(wf, "still")
         if place:
-            rewrite = bool((self.p.cfg.get("image_rewrite") or {}).get("place", True))
+            look = self.place_look(s)
+            rewrite = bool((self.p.cfg.get("image_rewrite") or {}).get("place", look.get("rewrite", True)))
             wf.try_set("prompt_enhancer", rewrite)
             if rewrite:
                 wf.append("rewrite_system", PLACE_REWRITE_KEEP)
+            self.apply_look(wf, look)
         chars = [self.char(c) for c in s.get("chars", [])]
         loc = (s.get("location") or self.world_cfg(s).get("location") or self.canon.get("location", "")) + \
               (", " + s["location_extra"] if s.get("location_extra") else "")

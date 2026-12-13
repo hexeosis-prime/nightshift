@@ -407,6 +407,7 @@ pre.sample{font:12.5px/1.55 var(--mono);color:var(--dim);background:var(--bg);bo
             </div>
             <div class="row" id="lookRow" style="gap:22px;margin-top:16px">
               <div class="field" style="flex:none;min-width:0"><span class="label">Color grade</span><div class="grades" id="grades"></div></div>
+              <div class="field" style="flex:none;min-width:0"><span class="label">Place look</span><div class="seg" id="placeLook"></div></div>
 
             </div>
             <div class="note" id="toneNote"></div>
@@ -601,7 +602,7 @@ const CP = {
 };
 let INFO = null, CUR = null, logNext = 0, timer = null, lastView = null;
 const state = {tab:"form", who:"woman", songSrc:"generate", lyrSrc:"sample", upLyr:"own", aspect:"9:16", model:"flux3", mode:"director",
-  length:"short", tone:"builds", scenes:["night-avenue"], grade:"A2_portra_dusk_plus", ovLyrics:"off", ovHud:"off", lyrCol:"rainbow", cDay:"night", cIn:"out"};
+  length:"short", tone:"builds", scenes:["night-avenue"], grade:"A2_portra_dusk_plus", placeLook:"snapshot", ovLyrics:"off", ovHud:"off", lyrCol:"rainbow", cDay:"night", cIn:"out"};
 let PLAN = null;
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fileUrl = (p, f) => `/files/${encodeURIComponent(p)}/${f.split("/").map(encodeURIComponent).join("/")}`;
@@ -714,6 +715,10 @@ async function init(){
     `<div class="grade ${k === state.grade ? "on" : ""}" data-v="${k}"><i class="g-${k}"></i><span>${esc(label)}</span></div>`).join("");
   $("grades").addEventListener("click", e => {const c = e.target.closest(".grade"); if (!c) return;
     state.grade = c.dataset.v; [...$("grades").children].forEach(x => x.classList.toggle("on", x === c))});
+  $("placeLook").innerHTML = Object.entries(INFO.place_looks || {}).map(([k, v]) =>
+    `<button data-v="${k}" class="${k === state.placeLook ? "on" : ""}" title="${esc(v.blurb)}">${esc(v.label)}</button>`).join("");
+  $("placeLook").addEventListener("click", e => {const b = e.target.closest("button"); if (!b) return;
+    state.placeLook = b.dataset.v; [...$("placeLook").children].forEach(x => x.classList.toggle("on", x === b))});
   lyricsUi(); ovUi(); tabUi();
   $("comfyUrl").value = localGet("comfyUrl") || INFO.comfy_url;
   checkComfy(); setInterval(checkComfy, 15000);
@@ -780,7 +785,7 @@ async function listVideos(){
 }
 const opts = () => state.tab === "agent"
   ? {image_model:state.model, mode:"yolo", comfy_url:$("comfyUrl").value.trim() || undefined}   // the agent picks length, shape, grade + HUD; runs to the end
-  : {aspect:state.aspect, image_model:state.model, mode:state.mode, grade:state.grade,
+  : {aspect:state.aspect, image_model:state.model, mode:state.mode, grade:state.grade, place_look:state.placeLook,
      overlay:{lyrics:state.ovLyrics === "on", hud:state.ovHud === "on", color:state.lyrCol, solid:$("lyrSolid").value},
      comfy_url:$("comfyUrl").value.trim() || undefined};
 function go1(){ return state.tab === "agent" ? handOff() : create() }

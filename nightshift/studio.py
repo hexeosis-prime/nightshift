@@ -14,6 +14,7 @@ import shutil
 import subprocess
 
 from . import project as P
+from . import build as B
 
 LENGTHS = {
     "short": {"profile": "short", "seconds": 40, "shots": 8, "label": "30-40 s, 8 shots, under an hour on a 3090"},
@@ -777,6 +778,7 @@ def create(root, form):
         "aspect": form.get("aspect") or "16:9", "image_model": form.get("image_model") or "flux3",
         "scene": "+".join(keys), "song_max_seconds": length["seconds"],
         "grade": {"look": form.get("grade") if form.get("grade") in GRADES else sc["grade"], "lifts": []},
+        "place_look": form.get("place_look") if form.get("place_look") in B.KREA_LOOKS else B.DEFAULT_LOOK,   # Krea look for places
         "overlay": overlay_cfg(lyrics, form.get("title"), form.get("overlay"), form.get("aspect") or "16:9"),
         "display_name": (form.get("display_name") or "").strip()[:80] or None, "tone": tone,
         "timeline": dict(cfg.get("timeline") or {}, split_seconds=TONES[tone]["split_seconds"]),

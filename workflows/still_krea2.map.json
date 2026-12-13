@@ -1,17 +1,56 @@
 {
  "workflow": "still_krea2.json",
  "kind": "still",
- "description": "hexe's Krea 2 Turbo graph (Dec 11): text to image only, 8 steps, cfg 1 with the negative zeroed (so negative words do nothing: say emptiness positively), CyberRealistic Krea2 V4 with the RealisticSnapshot and igstyle LoRAs, its own prompt rewriter. Used for places (stills with no one in them) in projects made from Dec 12 on: the Dec 12 comparison found Krea's places better looking than FLUX 3's.",
+ "description": "hexe's Krea 2 Turbo graph (Dec 11): text to image only, 8 steps, cfg 1 with the negative zeroed (so negative words do nothing: say emptiness positively), CyberRealistic Krea2 V4 with the RealisticSnapshot and igstyle LoRAs, its own prompt rewriter. Used for places (stills with no one in them) in projects made from Dec 12 on: the Dec 12 comparison found Krea's places better looking than FLUX 3's. Looks (build.KREA_LOOKS: snapshot, lomo, inkwash) swap the checkpoint and LoRAs and add the LoRA trigger as the last words, after the rewriter.",
  "prompt_style": "place",
  "roles": {
-  "prompt": {"node": "1790", "input": "value"},
-  "width": {"node": "5857", "input": "value", "type": "int"},
-  "height": {"node": "5858", "input": "value", "type": "int"},
-  "seed": [{"node": "5859", "input": "value", "type": "int"}],
-  "prompt_enhancer": {"node": "1795", "input": "value", "type": "bool"},
-  "rewrite_system": {"node": "1789", "input": "value"}
+  "prompt": {
+   "node": "1790",
+   "input": "value"
+  },
+  "width": {
+   "node": "5857",
+   "input": "value",
+   "type": "int"
+  },
+  "height": {
+   "node": "5858",
+   "input": "value",
+   "type": "int"
+  },
+  "seed": [
+   {
+    "node": "5859",
+    "input": "value",
+    "type": "int"
+   }
+  ],
+  "prompt_enhancer": {
+   "node": "1795",
+   "input": "value",
+   "type": "bool"
+  },
+  "rewrite_system": {
+   "node": "1789",
+   "input": "value"
+  },
+  "model": {
+   "node": "1782",
+   "input": "unet_name"
+  },
+  "lora_loader": {
+   "node": "1798",
+   "input": "lora_1"
+  },
+  "encode_text": {
+   "node": "1778",
+   "input": "text"
+  }
  },
  "outputs": {
-  "krea": {"node": "29", "input": "filename_prefix"}
+  "krea": {
+   "node": "29",
+   "input": "filename_prefix"
+  }
  }
 }
