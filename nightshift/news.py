@@ -181,7 +181,19 @@ FRAMING = {"close": "close-up", "medium": "medium shot", "wide": "wide shot"}
 NO_MUSIC = ("There is no music anywhere in the shot: no theme, no jingle, no soundtrack, no background score, "
             "only the voices and the quiet room tone of the studio.")
 # Dec 12, geometry test 4: LTX drew a made-up channel logo with jumbled letters in the bottom-right corner of a two-shot
-NEG_BUG = ", corner logo, channel logo bug, station watermark, watermark, on-screen text overlay, jumbled letters"
+NEG_BUG = (", corner logo, channel logo bug, station watermark, watermark, on-screen text overlay, jumbled letters, news banner,"
+           " chyron, caption bar, subtitles, scrolling text, words on the screens")
+# Dec 14 (Zero's fog episode): a screen "labeled FOG" became two giant FOG signs, and LTX drew its own orange news strap
+# with garbled words. Screens show pictures only; our lower thirds and ticker are drawn in code.
+_SCREEN_WORDS = re.compile(r"""\s*,?\s*(?:labell?ed|marked|reading|that reads|which reads|titled|captioned|with the words?|saying|spelling out)"""
+                           r"""\s+(?:"[^"]*"|'[^']*'|[^,.;]+)""", re.I)
+
+
+def _screen_clean(text):
+    """A screen description without words for LTX to draw: 'labeled FOG', 'that reads ...' and quoted words go."""
+    t = _SCREEN_WORDS.sub("", text or "")
+    t = re.sub(r"""\s*["“][^"”]*["”]""", "", t)
+    return re.sub(r"\s{2,}", " ", t).strip(" ,.;")
 NEG_CUT = "close-up, cut to close-up, different camera angle, camera cut, zoom in"
 MUSICAL = re.compile(r"\b(music|musical|theme|sting|jingle|song|tune|melody|score|soundtrack|chord|fanfare)\b", re.I)
 NEG_MUSIC = ", music, background music, soundtrack, theme music, news jingle, song, singing, instrumental, drums, piano, synth"
@@ -211,7 +223,7 @@ def prompt(script, shot):
     out = [f"Style: {style}. A {cam} {framing} captures {subj}."]
     if shot.get("screen"):
         win = s.get("screen") or "a 16x9 window behind the desk"
-        out.append(f"{win[0].upper() + win[1:]} displays {shot['screen'].rstrip('.')}, in looping sequences.")
+        out.append(f"{win[0].upper() + win[1:]} displays {_screen_clean(shot['screen'])}, moving pictures only, in looping sequences.")
     out.append("Ambient sounds of a television studio fill the space: humming ventilation and subtle background chatter.")
     out.append(NO_MUSIC)
     if shot.get("action"):
@@ -234,13 +246,13 @@ def prompt(script, shot):
             else:
                 line.append(t)
         out.append(" ".join(line))
-        if [k for k in who if k != sp]:
-            out.append("The other anchor listens, glancing over with a slight nod.")
+        if [k for k in who if k != sp]:     # Dec 14: in two-shots the other anchor's voice bled in; say who is silent
+            out.append(f"Only {pron.lower()} speaks; the other anchor stays silent, listening and glancing over with a slight nod.")
     if shot.get("sfx") and not MUSICAL.search(shot["sfx"]):
         fx = shot["sfx"].strip().rstrip(".")
         out.append(f"{fx[0].upper() + fx[1:]} plays.")
     elif shot.get("screen"):    # not "transition": that word made LTX cut away to a shot of its own (Dec 11 test)
-        out.append("A subtle whoosh plays as the graphics on the screen change.")
+        out.append("A subtle whoosh plays as the picture on the screen changes.")
     if s.get("who") and cam == "static":
         out.append("The camera does not move: one continuous shot from the same position.")
     if s.get("who") and s.get("framing") == "wide":

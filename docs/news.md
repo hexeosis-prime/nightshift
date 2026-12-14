@@ -73,3 +73,7 @@ KHEXX 6 is a recurring show with Dan Mitchell and Sarah Carter. What stays the s
 ```
 
 An episode can change one field of an anchor (`"anchors": {"dan": {"manner": "..."}}`) or add a set for itself; any other key it gives wins. By name, a show is found as `<name>_show.json` in the assets folder, or in ComfyUI's output folder and its subfolders. Over MCP, `news_shows()` lists the shows with their anchors and sets, and `news_create` takes an episode.
+
+## Screens and two-shot voices (Dec 14, Zero's fog episode)
+
+Zero's "Fog Confirmed" episode (made with the Dec 11 code) talked six times in the wide two-shot. There LTX drew its own orange news strap with garbled words, turned both side screens into giant "FOG" signs (the screen line said "a system labeled FOG"), replaced the KHEXX desk lettering, and the anchors' voices drifted from their close-up voices. The current code already moves talking to the tighter two-shot and splits long reads. Added now: screen lines lose any words for LTX to draw ("labeled ...", "that reads ...", quoted words) and say "moving pictures only"; the negative adds news banner, chyron, caption bar, subtitles, scrolling text, words on the screens; a two-shot says "Only he speaks; the other anchor stays silent".

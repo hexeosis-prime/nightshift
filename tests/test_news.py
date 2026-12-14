@@ -131,8 +131,21 @@ def check_show():
     print("ok   show: an episode script on top of its show file")
 
 
+def check_screen_and_silence():
+    """Dec 14: no words on the screens ('labeled FOG' became giant FOG signs), and a two-shot says who stays silent."""
+    sc = dict(SCRIPT, sets=dict(SCRIPT["sets"], two=dict(SCRIPT["sets"]["two"], framing="medium")),
+              segments=[{"set": "two", "speaker": "dan", "screen": "a radar map, a big soft system labeled FOG", "say": "So, fog."}])
+    sh = N.plan(sc)[0]
+    txt = N.prompt(N.with_show(sc), sh)
+    assert "FOG" not in txt and "labeled" not in txt and "moving pictures only" in txt, txt
+    assert "Only he speaks; the other anchor stays silent" in txt, txt
+    assert "chyron" in N.NEG_BUG and "words on the screens" in N.NEG_BUG
+    print("ok   screens: pictures only, no words; two-shots say who stays silent")
+
+
 def main():
     check_show()
+    check_screen_and_silence()
     check_cuts()
     check_tighten()
     # planning: words to seconds, long reads cut at sentence ends across the speaker's cameras, hexe's layout
@@ -144,7 +157,7 @@ def main():
         '"This just in."' in txt and "glancing down at his notes" in txt and "whoosh plays" in txt and "no music" in txt, txt
     assert "Is that right?" in txt                       # a 3-word tail rides with the shot before it
     assert '"Some are calm and slow, some hit hard on every beat."' in N.prompt(SCRIPT, shots[3])
-    assert "The woman on the right" in N.prompt(SCRIPT, shots[3]) and "The other anchor listens" in N.prompt(SCRIPT, shots[3])
+    assert "The woman on the right" in N.prompt(SCRIPT, shots[3]) and "the other anchor stays silent" in N.prompt(SCRIPT, shots[3])
     print("ok   plan: 5 shots from 3 segments, timed from the words; prompts in hexe's news layout")
 
     tmp = tempfile.mkdtemp(prefix="ns_news_")
