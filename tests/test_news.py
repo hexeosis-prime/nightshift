@@ -149,8 +149,19 @@ def check_screen_and_silence():
     print("ok   screens: pictures only, no words; two-shots say who stays silent")
 
 
+def check_span_head():
+    """Dec 14: an unsure first word ('Sarah,' p 0.27) no longer moves the start of the kept sound past it."""
+    w = lambda t, a, b, p: {"word": t, "start": a, "end": b, "p": p}
+    assert N._span([w("Sarah,", 0.0, 0.4, 0.27), w("you", 0.98, 1.1, 0.98), w("desk.", 1.5, 1.9, 0.9), w("um", 6.5, 6.7, 0.1)]) == [0.0, 1.9]
+    assert N._span([w("15", 0.0, 0.5, 0.54), w("%", 1.18, 1.3, 0.46), w("so", 1.64, 1.8, 0.41), w("prepare.", 3.0, 3.4, 1.0)]) == [0.0, 3.4]
+    assert N._span([w("la", 2.0, 2.3, 0.2)]) is None
+    assert N._span([w("Hello", 2.2, 2.5, 0.9), w("there.", 2.6, 3.0, 0.9)]) == [2.2, 3.0]     # late start: music before it is cut
+    print("ok   speech span: the head is kept when the first word is early, even if Whisper is unsure of it")
+
+
 def main():
     check_show()
+    check_span_head()
     check_screen_and_silence()
     check_cuts()
     check_tighten()

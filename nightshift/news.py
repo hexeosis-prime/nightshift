@@ -462,6 +462,21 @@ def render_open(project):
 # Dec 12: each shot ends this long after its last word (no dead air); a shot that ends on a scripted reaction keeps longer
 # so the joke lands, and the last shot of the piece gets a little more before the end.
 TAIL_S, TAIL_BEAT, TAIL_LAST, MIN_CUT = 0.45, 1.6, 0.6, 1.2
+HEAD_FREE = 1.5        # a first word this early keeps the clip's head untrimmed
+
+
+def _span(words):
+    """[start, end] of the talking from Whisper's words. Dec 14: Whisper was unsure of the first word ("Sarah," at 0.27)
+    and the trim cut it off. LTX starts talking at the top of a clip, so the head is kept whole when the first word (any
+    confidence) comes early; the music was at the tails, and the end still needs words Whisper is fairly sure of."""
+    words = [w for w in words if w["word"].strip(".,!?-%")]
+    sure = [w for w in words if w["p"] >= 0.3]
+    if not sure:
+        return None
+    start = words[0]["start"]
+    start = 0.0 if start < HEAD_FREE else start
+    end = max([w["end"] for w in words if w["p"] >= 0.15 and w["start"] <= sure[-1]["end"] + 1.0] + [sure[-1]["end"]])
+    return [round(start, 3), round(end, 3)]
 
 
 def speech_span(project, src):
@@ -471,7 +486,7 @@ def speech_span(project, src):
     import tempfile
     from . import lyrics
     path = project.path(src)
-    key = f"{src}:{os.path.getsize(path)}"
+    key = f"v2:{src}:{os.path.getsize(path)}"           # v2 (Dec 14): spans from before the head fix are not reused
     cache = project.load("news_speech.json", {})
     if key in cache:
         return cache[key]
@@ -479,8 +494,7 @@ def speech_span(project, src):
         wav = os.path.join(d, "a.wav")
         r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-ac", "1", "-ar", "16000", wav], capture_output=True)
         words = lyrics.clean(lyrics._run(wav)) if r.returncode == 0 and os.path.exists(wav) else []
-    words = [w for w in words if w["p"] >= 0.3 and w["word"].strip(".,!?-")]
-    span = [words[0]["start"], words[-1]["end"]] if words else None
+    span = _span(words)
     cache[key] = span
     project.save("news_speech.json", cache)
     return span
