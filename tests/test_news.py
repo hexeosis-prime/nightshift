@@ -82,6 +82,12 @@ def check_cuts():
             {"set": "two", "speaker": "sarah", "say": "We'll be right back. (She looks down and straightens her notes.)"}]
     got = [x["set"] for x in N.plan(dict(SCRIPT, sets=sets3, segments=segs))]
     assert got == ["sarah_cu", "sarah_cu2", "sarah_cu", "two_med", "two_med"], got
+    # Dec 14 (Zero's fog episode): a long line scripted on the two-shot stays on the (tighter) two-shot, so the other
+    # anchor's written reaction stays in frame
+    segs = [{"set": "two", "speaker": "dan", "say": "Fifteen percent? So we should prepare. The Sky Desk is calling it the "
+             "Mistpocalypse. (He turns to the camera, grave.)"}]
+    got = [x["set"] for x in N.plan(dict(SCRIPT, sets=sets3, segments=segs))]
+    assert got == ["two_med"], got
     print("ok   cuts: a cut inside a clip is found, a flash is not; a long line leaves the wide for a close-up")
 
 

@@ -162,9 +162,12 @@ def plan(script):
             secs = float(seg["seconds"]) if seg.get("seconds") else max(MIN_SHOT, seconds_for(g)) if g else 4.0
             cam = cams[gi % len(cams)]
             prev = shots[-1]["set"] if shots else None
-            if seg.get("speaker") and g and secs > WIDE_MAX and script["sets"][cam].get("framing") == "wide":
+            wide = lambda c: script["sets"][c].get("framing") == "wide"
+            if g and cam == seg.get("set") and wide(cam) and script["sets"][cam].get("who"):
+                cam = _tighter(script, cam) or cam         # a scripted two-shot stays a two-shot, the tighter one (Dec 14)
+            if seg.get("speaker") and g and secs > WIDE_MAX and wide(cam):
                 cam = _closer(script, seg["speaker"], avoid=prev) or cam   # long lines in a wide: LTX cuts to a close-up of its own
-            if g and script["sets"][cam].get("framing") == "wide" and script["sets"][cam].get("who"):
+            if g and wide(cam) and script["sets"][cam].get("who"):
                 cam = _tighter(script, cam) or cam         # talking: a tighter set with the same people (faces get pixels)
             if gi and cam == prev:                         # the same picture twice in a row inside one segment is a jump cut
                 cam = next((c for c in cams if c != prev and not (secs > WIDE_MAX and script["sets"][c].get("framing") == "wide")), cam)
