@@ -660,13 +660,24 @@ def _clock(hhmm=None):
     return t.tm_hour * 3600 + t.tm_min * 60
 
 
-def caption_chunks(say, f0, f1, most_chars=16, most_words=3):
-    """Sound-off captions for one shot: the script's words (not Whisper's) in chunks of a few words, broken at punctuation,
-    timed across the shot's talking (f0..f1) in proportion to their length."""
+_WEAK = set("a an the of in on at to for from by with and or but so if as is are was were be been has have had do does did "
+             "it its his her their our your my this that these those he she they we you i who which can will just".split())
+
+
+def caption_chunks(say, f0, f1, most_chars=20, most_words=4):
+    """Sound-off captions for one shot: the script's words (not Whisper's) a few at a time, timed across the shot's talking
+    (f0..f1) in proportion to their length. Phrase-aware (Dec 16 vertical test): a sentence end always breaks, a comma only
+    after two or more words ("No, Dan" stays together), and a caption never ends on a small word (in, his, at, the, it...):
+    that word starts the next one."""
     words, chunks, cur = say.split(), [], []
     for w in words:
+        if cur and (len(cur) >= most_words or len(" ".join(cur + [w])) > most_chars):
+            moved = []
+            while len(cur) > 1 and cur[-1].lower().strip(",;:") in _WEAK and not re.search(r"[.!?]$", cur[-1]):
+                moved.insert(0, cur.pop())
+            chunks.append(" ".join(cur)); cur = moved
         cur.append(w)
-        if len(cur) >= most_words or len(" ".join(cur)) >= most_chars or re.search(r"[.,!?;:]$", w):
+        if re.search(r"[.!?]$", w) or (re.search(r"[,;:]$", w) and len(cur) >= 2):
             chunks.append(" ".join(cur)); cur = []
     if cur:
         chunks.append(" ".join(cur))

@@ -146,6 +146,9 @@ def check_screen_and_silence():
     assert "FOG" not in txt and "labeled" not in txt and "moving pictures only" in txt, txt
     assert "Only he speaks; the other anchor stays silent" in txt, txt
     assert "chyron" in N.NEG_BUG and "words on the screens" in N.NEG_BUG
+    caps = lambda t: [c["text"] for c in N.caption_chunks(t, 0, 100)]
+    assert caps("A local man has saved daylight. He is keeping it in his garage.") == ["A local man", "has saved daylight", "He is keeping", "it in his garage"]
+    assert caps("No, Dan.") == ["No, Dan"]
     print("ok   screens: pictures only, no words; two-shots say who stays silent")
 
 
