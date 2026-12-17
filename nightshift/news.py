@@ -173,7 +173,8 @@ def _faces(img):
 
 def vertical_sets(script, take, outdir):
     """Dec 16: the sets for a 9:16 episode. A set with "image_v" (a picture made vertical) uses it as it is. Otherwise each
-    picture is cropped to 9:16 at full height, centered on the anchor's face: a one-anchor set keeps its name; a two-anchor
+    picture is cropped to 9:16 at full height, centered on the anchor's face (a two-anchor set can give "image_v" as
+    {"dan": ..., "sarah": ...}, one vertical picture per anchor): a one-anchor set keeps its name; a two-anchor
     medium or close set gives each anchor a solo camera ("two_med_dan", "two_med_sarah"), the face picked by "sides";
     an empty set (the establishing wide) is cropped at the center; a two-anchor wide is left out (faces too small).
     Returns (sets, solo): solo maps a two-anchor set to {anchor: its solo set}."""
@@ -181,6 +182,13 @@ def vertical_sets(script, take, outdir):
     out, solo = {}, {}
     for name, st in script["sets"].items():
         who = st.get("who") or []
+        if isinstance(st.get("image_v"), dict) and len(who) > 1:     # a vertical picture per anchor of a two-anchor set
+            solo[name] = {}
+            for k, img in st["image_v"].items():
+                sub = f"{name}_{k}"
+                out[sub] = dict(st, who=[k], sides={}, file=take(img))
+                solo[name][k] = sub
+            continue
         if st.get("image_v"):
             out[name] = dict(st, file=take(st["image_v"]), sides={})
             continue

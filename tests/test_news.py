@@ -247,7 +247,16 @@ def main():
         dv = pv.load("overlay/news_data.json")
         assert dv["height"] == 1920 and dv["captions"] and dv["captions"][0]["text"] == "This just in", dv["captions"][:3]
         assert all(c["f1"] > c["f0"] for c in dv["captions"])
-        print("ok   vertical: 9:16 crops, solo cameras, short open, captions, 1080x1920")
+        # saved vertical pictures (image_v): one per set, and one per anchor for a two-anchor set
+        v = os.path.join(assets, "v.png")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=648x1152", "-frames:v", "1", v], check=True)
+        sv = json.loads(json.dumps(dict(script, aspect="9:16")))
+        sv["sets"]["dan_cu"]["image_v"] = "v.png"; sv["sets"]["two"]["image_v"] = {"dan": "v.png", "sarah": "v.png"}
+        with mock.patch.object(N, "_faces", lambda img: []):
+            pv2 = N.create(os.path.join(comfy, "output", "nightshift", "news-vert2"), sv, "http://127.0.0.1:18488", comfy, mode="yolo")
+        n2 = pv2.load("news.json")["sets"]
+        assert {"two_dan", "two_sarah"} <= set(n2) and n2["two_dan"]["who"] == ["dan"] and not n2["dan_cu"]["file"].endswith("v_dan_cu.png")
+        print("ok   vertical: 9:16 crops, solo cameras, short open, captions, 1080x1920; saved vertical pictures used as given")
         fsrv.shutdown()
         print("news ok")
     finally:
