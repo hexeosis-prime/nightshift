@@ -77,3 +77,12 @@ An episode can change one field of an anchor (`"anchors": {"dan": {"manner": "..
 ## Screens and two-shot voices (Dec 14, Zero's fog episode)
 
 Zero's "Fog Confirmed" episode (made with the Dec 11 code) talked six times in the wide two-shot. There LTX drew its own orange news strap with garbled words, turned both side screens into giant "FOG" signs (the screen line said "a system labeled FOG"), replaced the KHEXX desk lettering, and the anchors' voices drifted from their close-up voices. The current code already moves talking to the tighter two-shot and splits long reads. Added now: screen lines lose any words for LTX to draw ("labeled ...", "that reads ...", quoted words) and say "moving pictures only"; the negative adds news banner, chyron, caption bar, subtitles, scrolling text, words on the screens; a two-shot says "Only he speaks; the other anchor stays silent".
+
+## Vertical episodes (Dec 16)
+
+`"aspect": "9:16"` in an episode (or a script) makes a 1080x1920 phone version, built from hexONE's research on vertical newsrooms (Dec 14): a different layout, not a rotated landscape; readable with the sound off; punchline first; one story, about 25-40 s.
+
+- **Pictures:** every set picture is cropped to 9:16 at full height, centered on the anchor's face (YuNet, `models/yunet.onnx`). A two-anchor medium or close set gives each anchor a solo camera (`two_med_dan`, `two_med_sarah`); a two-anchor wide is left out (faces too small); an empty set is cropped at the center for an establishing shot. A set can name `image_v` for a picture made vertical, used as it is.
+- **Planning:** solo cameras only. A segment scripted on a two-anchor set goes to the speaker's solo crop of it (the tighter two-shot's, when it was the wide two-shot); long reads move between the speaker's cameras as usual (Dan: dan_cu and two_med_dan; Sarah: sarah_cu, sarah_cu2, two_med_sarah).
+- **Open:** the same animation played in 2.5 s, laid out for portrait (logo above, call letters under it), with the sting sped up to match.
+- **Graphics:** the same strap, tab, bug and ticker, smaller, moved inside the phone apps' safe area (clear of the top bar, the right-hand buttons and the bottom caption area). Big sound-off captions: the script's words (not Whisper's) a few at a time, timed across each shot's talking. `"captions": false` turns them off; `"captions": true` adds them to a 16:9 episode.

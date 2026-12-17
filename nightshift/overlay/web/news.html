@@ -50,16 +50,17 @@ function text(s, x, y, font, color, align = "left", spacing = 0) {
 }
 
 // ---- the strap: logo box, headline bar, a light second line, an optional BREAKING tab (hexe's refs, Dec 11) ------------
-const SX = 96, SR = 1824, LB = 212, TOP = 806, HB = 104, SUB = 56;          // left, right, logo box width, bar top, heights
+let SX = 96, SR = 1824, LB = 212, TOP = 806, HB = 104, SUB = 56;            // left, right, logo box width, bar top, heights
+let P = false, FS = 1, BUGY = 92;            // portrait (9:16, Dec 16): set in init; FS scales the type, BUGY is the bug's line
 function logoBox(k) {
   const S = D.station, x = SX, y = TOP, h = HB + SUB;
   ctx.save(); ctx.globalAlpha *= k;
   const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, "#0c2a8a"); g.addColorStop(1, "#06144a");
   ctx.fillStyle = g; ctx.fillRect(x, y, LB, h);
   ctx.fillStyle = rainbowStroke(x, 0, x + LB, 0); ctx.fillRect(x, y, LB, 4);
-  logo(x + LB / 2, y + 62, 44, S.channel);
-  ctx.fillStyle = "rgba(255,255,255,0.10)"; ctx.fillRect(x, y + h - 44, LB, 44);
-  text(`${S.call} ${S.channel || ""}`.trim(), x + LB / 2, y + h - 12, "700 30px BC", INK, "center", 1);
+  logo(x + LB / 2, y + HB * 0.6, 44 * FS, S.channel);
+  ctx.fillStyle = "rgba(255,255,255,0.10)"; ctx.fillRect(x, y + h - 44 * FS, LB, 44 * FS);
+  text(`${S.call} ${S.channel || ""}`.trim(), x + LB / 2, y + h - 12 * FS, `700 ${Math.round(30 * FS)}px BC`, INK, "center", 1);
   ctx.restore();
 }
 function strap(it, f) {
@@ -76,22 +77,23 @@ function strap(it, f) {
   const sheen = ctx.createLinearGradient(x0, 0, x0 + w, 0); sheen.addColorStop(0, "rgba(255,255,255,0.10)"); sheen.addColorStop(0.6, "rgba(255,255,255,0)");
   ctx.fillStyle = sheen; ctx.fillRect(x0, TOP, w, HB / 2);
   ctx.fillStyle = rainbowStroke(x0, 0, x0 + w, 0); ctx.fillRect(x0, TOP, w, 4);
-  ctx.font = "700 80px BC";
-  let size = 80; while (size > 52 && ctx.measureText(main || "").width > w - 80) { size -= 2; ctx.font = `700 ${size}px BC`; }
+  let size = Math.round(80 * FS); ctx.font = `700 ${size}px BC`;
+  while (size > 40 * FS && ctx.measureText(main || "").width > w - 60) { size -= 2; ctx.font = `700 ${size}px BC`; }
   text(main || "", x0 + 34 + (1 - kIn) * 30, TOP + HB / 2 + size * 0.36, `700 ${size}px BC`, INK, "left", 1);
   if (sub) {
     const sg = ctx.createLinearGradient(0, TOP + HB, 0, TOP + HB + SUB); sg.addColorStop(0, "#f2f4f9"); sg.addColorStop(1, "#d9deea");
     ctx.fillStyle = sg; ctx.fillRect(x0, TOP + HB, w, SUB);
-    text(sub.toUpperCase(), x0 + 34 + (1 - kIn) * 30, TOP + HB + 42, "500 38px BC", "#0a1a4a", "left", 2);
+    text(sub.toUpperCase(), x0 + 34 * FS + (1 - kIn) * 30, TOP + HB + SUB * 0.75, `500 ${Math.round(38 * FS)}px BC`, "#0a1a4a", "left", 2);
   }
   ctx.restore();
   if (it.tab) {                                                                          // BREAKING | NEWS
-    const [a, b2] = String(it.tab).toUpperCase().split(/\s+/, 2), ty = TOP - 52, kk = easeOut((f - it.f0 - 0.25 * fps) / inF) * (1 - kOut);
+    const TH2 = Math.round(52 * FS), TF = `700 ${Math.round(40 * FS)}px BC`;
+    const [a, b2] = String(it.tab).toUpperCase().split(/\s+/, 2), ty = TOP - TH2, kk = easeOut((f - it.f0 - 0.25 * fps) / inF) * (1 - kOut);
     if (kk > 0) {
       ctx.save(); ctx.globalAlpha *= kk;
-      ctx.font = "700 40px BC"; const wa = ctx.measureText(a).width + 34, wb = b2 ? ctx.measureText(b2).width + 34 : 0;
-      ctx.fillStyle = "#d4111f"; ctx.fillRect(SX, ty, wa, 52); text(a, SX + wa / 2, ty + 41, "700 40px BC", INK, "center", 1);
-      if (b2) { ctx.fillStyle = "#f2f4f9"; ctx.fillRect(SX + wa, ty, wb, 52); text(b2, SX + wa + wb / 2, ty + 41, "700 40px BC", "#0a1a4a", "center", 1); }
+      ctx.font = TF; const wa = ctx.measureText(a).width + 34 * FS, wb = b2 ? ctx.measureText(b2).width + 34 * FS : 0;
+      ctx.fillStyle = "#d4111f"; ctx.fillRect(SX, ty, wa, TH2); text(a, SX + wa / 2, ty + TH2 * 0.79, TF, INK, "center", 1);
+      if (b2) { ctx.fillStyle = "#f2f4f9"; ctx.fillRect(SX + wa, ty, wb, TH2); text(b2, SX + wa + wb / 2, ty + TH2 * 0.79, TF, "#0a1a4a", "center", 1); }
       ctx.restore();
     }
   }
@@ -102,35 +104,50 @@ function strap(it, f) {
 function bug(f) {
   const k = easeOut(f / (0.6 * D.fps)), S = D.station;
   ctx.save(); ctx.globalAlpha *= 0.94 * k;
-  let x = W - 86;
-  logo(x, 92, 36, S.channel);
+  let x = W - (P ? 70 : 86);
+  logo(x, BUGY, 36, S.channel);
   x -= 58;
   if (D.live) {
     ctx.font = "700 32px BC"; const lw = ctx.measureText("LIVE").width + 30;
-    ctx.fillStyle = "#d4111f"; ctx.fillRect(x - lw, 74, lw, 38); text("LIVE", x - lw / 2, 104, "700 32px BC", INK, "center", 2);
+    ctx.fillStyle = "#d4111f"; ctx.fillRect(x - lw, BUGY - 18, lw, 38); text("LIVE", x - lw / 2, BUGY + 12, "700 32px BC", INK, "center", 2);
     x -= lw + 14;
   }
   if (D.clock) {
     const secs = (D.clock_start || 0) + f / D.fps, hh = Math.floor(secs / 3600) % 12 || 12, mm = Math.floor(secs / 60) % 60;
-    text(`${hh}:${String(mm).padStart(2, "0")}`, x, 104, "700 32px BC", INK, "right", 1);
+    text(`${hh}:${String(mm).padStart(2, "0")}`, x, BUGY + 12, "700 32px BC", INK, "right", 1);
   }
   ctx.restore();
 }
 function ticker(f) {
   if (!D.ticker.length) return;
-  const Y = TOP + HB + SUB + 10, TH = 50, k = easeOut((f - 0.8 * D.fps) / (0.5 * D.fps));
+  const Y = TOP + HB + SUB + 10, TH = Math.round(50 * FS), k = easeOut((f - 0.8 * D.fps) / (0.5 * D.fps));
   if (k <= 0) return;
   ctx.save(); ctx.globalAlpha *= k;
   ctx.fillStyle = "rgba(5,14,46,0.94)"; ctx.fillRect(SX, Y, SR - SX, TH);
   ctx.save(); ctx.beginPath(); ctx.rect(SX + LB, Y, SR - SX - LB, TH); ctx.clip();
-  ctx.font = "500 32px BC"; ctx.letterSpacing = "1px";
-  const sep = "  ...  ", line = D.ticker.join(sep).toUpperCase() + sep, lw = ctx.measureText(line).width, speed = 130;
+  const TF = `500 ${Math.round(32 * FS)}px BC`; ctx.font = TF; ctx.letterSpacing = "1px";
+  const sep = "  ...  ", line = D.ticker.join(sep).toUpperCase() + sep, lw = ctx.measureText(line).width, speed = P ? 110 : 130;
   const off = (f / D.fps * speed) % lw;
-  for (let x = SX + LB + 16 - off; x < W; x += lw) text(line, x, Y + 37, "500 32px BC", INK, "left", 1);
+  for (let x = SX + LB + 16 - off; x < W; x += lw) text(line, x, Y + TH * 0.74, TF, INK, "left", 1);
   ctx.restore();
   ctx.fillStyle = "#0c2a8a"; ctx.fillRect(SX, Y, LB, TH);
-  text((D.ticker_label || "HEADLINES").toUpperCase(), SX + LB / 2, Y + 36, "700 28px BC", INK, "center", 1);
+  ctx.font = `700 ${Math.round(28 * FS)}px BC`; let lf = Math.round(28 * FS), lab = (D.ticker_label || "HEADLINES").toUpperCase();
+  while (lf > 14 && ctx.measureText(lab).width > LB - 12) { lf -= 1; ctx.font = `700 ${lf}px BC`; }
+  text(lab, SX + LB / 2, Y + TH * 0.72, `700 ${lf}px BC`, INK, "center", 1);
   ctx.restore();
+}
+
+// ---- sound-off captions (vertical, Dec 16): the script's words a few at a time, big, above the strap ---------------
+function captions(F) {
+  const c = (D.captions || []).find(c => F >= c.f0 && F < c.f1);
+  if (!c) return;
+  const k = easeOut((F - c.f0) / 4), s = c.text.toUpperCase();
+  let size = Math.round((P ? 118 : 84) * (0.92 + 0.08 * k)); ctx.font = `700 ${size}px BC`;
+  while (size > 40 && ctx.measureText(s).width > W - 2 * (P ? 130 : 200)) { size -= 2; ctx.font = `700 ${size}px BC`; }
+  const y = P ? TOP - 130 * FS - 40 : TOP - 90;
+  ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.letterSpacing = "2px"; ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(8, size * 0.14); ctx.strokeStyle = "rgba(4,12,40,0.92)"; ctx.strokeText(s, W / 2, y);
+  ctx.fillStyle = INK; ctx.fillText(s, W / 2, y); ctx.restore();
 }
 
 window.renderAt = function (F) {
@@ -144,12 +161,16 @@ window.renderAt = function (F) {
   for (const it of D.thirds) shown = Math.max(shown, strap(it, F));
   if (shown > 0 || D.ticker.length) logoBox(D.ticker.length ? 1 : shown);   // the logo box stays while the ticker runs
   ticker(f);
+  captions(F);
   ctx.restore();
   return document.getElementById("c").toDataURL("image/png");
 };
 window.init = async function (data) {
   D = data; W = D.width || 1920; H = D.height || 1080;
   D.thirds = D.thirds || []; D.ticker = D.ticker || []; D.station = D.station || {};
+  if (H > W) {             // 9:16: the furniture moves inside the phone apps' safe area (top bar, side buttons, bottom caption)
+    P = true; FS = 0.8; SX = 56; SR = W - 150; LB = 150; HB = 86; SUB = 46; TOP = Math.round(H * 0.655); BUGY = 210;
+  }
   const cv = document.getElementById("c"); cv.width = W; cv.height = H; ctx = cv.getContext("2d");
   await Promise.all(["700 40px BC", "500 20px BC", "700 20px JBM"].map(s => document.fonts.load(s)));
   return document.fonts.check("700 40px BC");

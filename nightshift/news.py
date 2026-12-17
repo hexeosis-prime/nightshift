@@ -1,4 +1,10 @@
-"""Recurring shows: put what stays the same (station, anchors, sets, style, ticker_label, clock_time, live, open) in a show file
+"""Vertical (Dec 16): "aspect": "9:16" makes a phone episode (1080x1920). Each set picture is cropped to 9:16 at full height
+around the anchor's face (or give a set "image_v", a picture made vertical); a two-anchor set gives each anchor a solo camera
+(e.g. two_med_dan); two people side by side and the wide two-shot are not used. The open is 2.5 s, and big sound-off captions
+show the script's words a few at a time ("captions": false to turn them off; "captions": true adds them to 16:9). Write
+verticals punchline first, one story, about 25-40 s (longer than 10 s), and mostly one anchor.
+
+Recurring shows: put what stays the same (station, anchors, sets, style, ticker_label, clock_time, live, open) in a show file
 next to the pictures, e.g. khexx6_show.json, and write each episode as {"show": "khexx6", "title": ..., "segments": [...],
 "ticker": [...]}: with_show() lays the episode over the show (an episode can change or add one anchor or set).
 
@@ -144,6 +150,84 @@ def _tighter(script, cam):
             if v.get("framing") == fr and sorted(v.get("who") or []) == who:
                 return k
     return None
+
+
+VERTICAL_OPEN_SECONDS = 2.5   # a vertical episode gets to its first line fast (punchline first: hexONE's research, Dec 14)
+
+
+def vertical(script):
+    return script.get("aspect") == "9:16"
+
+
+def _faces(img):
+    """Faces in a picture (YuNet, models/yunet.onnx), largest first: [(x, y, w, h)]; [] without the model."""
+    import cv2
+    model = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "yunet.onnx")
+    if not os.path.exists(model):
+        return []
+    h, w = img.shape[:2]
+    det = cv2.FaceDetectorYN.create(model, "", (w, h), 0.6)
+    _, found = det.detect(img)
+    return sorted([tuple(float(v) for v in f[:4]) for f in (found if found is not None else [])], key=lambda f: -f[2] * f[3])
+
+
+def vertical_sets(script, take, outdir):
+    """Dec 16: the sets for a 9:16 episode. A set with "image_v" (a picture made vertical) uses it as it is. Otherwise each
+    picture is cropped to 9:16 at full height, centered on the anchor's face: a one-anchor set keeps its name; a two-anchor
+    medium or close set gives each anchor a solo camera ("two_med_dan", "two_med_sarah"), the face picked by "sides";
+    an empty set (the establishing wide) is cropped at the center; a two-anchor wide is left out (faces too small).
+    Returns (sets, solo): solo maps a two-anchor set to {anchor: its solo set}."""
+    import cv2
+    out, solo = {}, {}
+    for name, st in script["sets"].items():
+        who = st.get("who") or []
+        if st.get("image_v"):
+            out[name] = dict(st, file=take(st["image_v"]), sides={})
+            continue
+        src = st.get("file_abs")
+        img = cv2.imread(src) if src else None
+        if img is None:
+            continue
+        h, w = img.shape[:2]
+        cw = min(w, int(round(h * 9 / 16)))
+
+        def crop(cx, tag):
+            x0 = int(min(max(cx - cw / 2, 0), w - cw))
+            dst = os.path.join(outdir, f"v_{tag}.png")
+            cv2.imwrite(dst, img[:, x0:x0 + cw])
+            return take(dst)
+        faces = _faces(img)
+        if len(who) <= 1:
+            if who and st.get("framing") == "wide":
+                continue
+            cx = faces[0][0] + faces[0][2] / 2 if (who and faces) else w / 2
+            out[name] = dict(st, file=crop(cx, name), sides={})
+        elif st.get("framing") != "wide" and len(faces) >= 2:
+            two = sorted(faces[:2], key=lambda f: f[0])            # the two largest faces, left to right
+            sides = st.get("sides") or {}
+            solo[name] = {}
+            for i, k in enumerate(who):
+                f = two[0] if sides.get(k) == "left" else two[1] if sides.get(k) == "right" else two[min(i, 1)]
+                sub = f"{name}_{k}"
+                out[sub] = dict(st, who=[k], sides={}, file=crop(f[0] + f[2] / 2, sub))
+                solo[name][k] = sub
+    return out, solo
+
+
+def _vertical_segments(script, solo):
+    """Segments planned on a set a vertical episode does not have: a two-anchor set becomes the speaker's solo camera
+    (the tighter two-shot's crop when the set was the wide two-shot), anything else the speaker's own close camera."""
+    segs = []
+    for seg in script["segments"]:
+        seg = dict(seg)
+        cam, sp = seg.get("set"), seg.get("speaker")
+        if cam not in script["sets"]:
+            base = script.get("_sets_full", {}).get(cam, {})
+            if base.get("framing") == "wide" and base.get("who"):
+                cam = _tighter(dict(script, sets=script.get("_sets_full", {})), cam) or cam
+            seg["set"] = (solo.get(cam) or {}).get(sp) or (_closer(script, sp) if sp else None) or next(iter(script["sets"]))
+        segs.append(seg)
+    return segs
 
 
 def plan(script):
@@ -359,6 +443,11 @@ def create(root, script, comfy_url=None, comfy_dir=None, mode="yolo", assets=Non
 
     for s in script["sets"].values():
         s["file"] = take(s["image"])
+        s["file_abs"] = p.path(s["file"])
+    if vertical(script):                  # Dec 16: 9:16 episodes run on solo cameras cropped from the pictures
+        script["_sets_full"] = script["sets"]
+        script["sets"], solo = vertical_sets(script, take, p.path("refs", "news"))
+        script["segments"] = _vertical_segments(script, solo)
     chars = {}
     for k, a in script.get("anchors", {}).items():
         a["sheet_file"] = take(a["sheet"]) if a.get("sheet") else None
@@ -377,7 +466,7 @@ def create(root, script, comfy_url=None, comfy_dir=None, mode="yolo", assets=Non
     shots = []
     if script.get("open", True):          # the animated open: drawn in code, rendered by the timeline step
         shots.append({"id": "n00", "mode": "reuse", "src": "clips/open_00001_.mp4", "news": {"open": True, "parts": []},
-                      "seconds_plan": OPEN_SECONDS, "chars": []})
+                      "seconds_plan": VERTICAL_OPEN_SECONDS if vertical(script) else OPEN_SECONDS, "chars": []})
     for sh in planned:
         s = script["sets"][sh["set"]]
         shots.append({"id": sh["id"], "mode": "ff", "framing": s.get("framing", "medium"), "world": "real",
@@ -390,9 +479,12 @@ def create(root, script, comfy_url=None, comfy_dir=None, mode="yolo", assets=Non
                       "seconds_plan": sh["seconds"], "takes": int(script.get("takes", 1))})
     p.save("shots.json", {"_readme": "Written by nightshift.news from news.json; edit news.json and run news_create again, "
                                      "or patch a shot's \"video\" here.", "shots": shots})
+    for st in list(script["sets"].values()) + list(script.get("_sets_full", {}).values()):
+        st.pop("file_abs", None)
     p.save("news.json", script)
     cfg = p.load("project.json")
-    cfg.update({"kind": "news", "profile": "16:9", "aspect": "16:9", "mode": mode, "display_name": script.get("title"),
+    aspect = "9:16" if vertical(script) else "16:9"
+    cfg.update({"kind": "news", "profile": aspect, "aspect": aspect, "mode": mode, "display_name": script.get("title"),
                 "ltx_prompt": "plain", "ltx_rewrite": False,      # the lines must reach LTX word for word
                 "grade": {"look": "none", "lifts": []}, "finish": {"chunk_seconds": 9.0, "halftone": None, "grain": 0},
                 "qc": {"text": False, "cuts": True},                            # the set has words on it (KHEXX, LIVE NEWS): not burned-in text
@@ -428,13 +520,20 @@ def sting(out, seconds=OPEN_SECONDS, rate=48000):
     expr = (f"({tone})*({hit(1.35, 2.2)}+0.8*{hit(3.0, 2.8)})"                     # chord hits
             f"+0.5*sin(2*PI*48*t)*{hit(1.35, 5)}+0.35*sin(2*PI*44*t)*{hit(3.0, 6)}"     # sub booms
             f"+0.06*sin(2*PI*(900+2600*t)*t)*lt(t,1.35)*t/1.35")                         # a rising tone into the first hit
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"aevalsrc='{expr}':s={rate}:d={seconds}",
-                    "-f", "lavfi", "-i", f"anoisesrc=d={seconds}:c=pink:r={rate}:a=0.5",
+    D = OPEN_SECONDS        # made at the open's full 5 s design, then sped up (pitch kept) for a shorter vertical open
+    speed = max(1.0, D / float(seconds))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"aevalsrc='{expr}':s={rate}:d={D}",
+                    "-f", "lavfi", "-i", f"anoisesrc=d={D}:c=pink:r={rate}:a=0.5",
                     "-filter_complex",
                     "[1]highpass=f=900,lowpass=f=7000,volume='0.05+0.5*between(t,0.6,1.35)*(t-0.6)/0.75+0.9*between(t,4.3,5.0)*(t-4.3)/0.7':eval=frame[w];"
-                    "[0][w]amix=inputs=2:normalize=0,afade=t=out:st=4.85:d=0.15,alimiter=limit=0.9,aformat=channel_layouts=stereo[a]",
+                    "[0][w]amix=inputs=2:normalize=0,afade=t=out:st=4.85:d=0.15,alimiter=limit=0.9,"
+                    + (f"atempo={speed:.4f}," if speed > 1.0001 else "") + f"atrim=0:{float(seconds):.3f},aformat=channel_layouts=stereo[a]",
                     "-map", "[a]", "-c:a", "pcm_s16le", out], check=True)
     return out
+
+
+def open_seconds(project):
+    return VERTICAL_OPEN_SECONDS if project.cfg.get("aspect") == "9:16" else OPEN_SECONDS
 
 
 def render_open(project):
@@ -447,12 +546,12 @@ def render_open(project):
     st = (project.load("news.json") or {}).get("station", {})
     fps = project.cfg["fps"]
     data = {"page": "news_open.html", "width": project.cfg["final_size"][0], "height": project.cfg["final_size"][1], "fps": fps,
-            "frames": int(OPEN_SECONDS * fps), "station": st, "date": time.strftime("%A, %B %-d" if os.name != "nt" else "%A, %B %d")}
+            "frames": int(open_seconds(project) * fps), "design_seconds": OPEN_SECONDS, "station": st, "date": time.strftime("%A, %B %-d" if os.name != "nt" else "%A, %B %d")}
     os.makedirs(project.path("overlay"), exist_ok=True)
     project.save("overlay/open_data.json", data)
     frames = project.path("overlay", "open_frames")
     O.render(project.path("overlay", "open_data.json"), frames)
-    wav = sting(project.path("overlay", "open_sting.wav"))
+    wav = sting(project.path("overlay", "open_sting.wav"), seconds=open_seconds(project))
     os.makedirs(project.path("clips"), exist_ok=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(fps), "-i", os.path.join(frames, "f%05d.png"), "-i", wav,
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", "-c:a", "aac", "-b:a", "256k", "-shortest", out], check=True)
@@ -561,6 +660,25 @@ def _clock(hhmm=None):
     return t.tm_hour * 3600 + t.tm_min * 60
 
 
+def caption_chunks(say, f0, f1, most_chars=16, most_words=3):
+    """Sound-off captions for one shot: the script's words (not Whisper's) in chunks of a few words, broken at punctuation,
+    timed across the shot's talking (f0..f1) in proportion to their length."""
+    words, chunks, cur = say.split(), [], []
+    for w in words:
+        cur.append(w)
+        if len(cur) >= most_words or len(" ".join(cur)) >= most_chars or re.search(r"[.,!?;:]$", w):
+            chunks.append(" ".join(cur)); cur = []
+    if cur:
+        chunks.append(" ".join(cur))
+    total = sum(len(c) + 2 for c in chunks) or 1
+    out, t = [], float(f0)
+    for c in chunks:
+        d = (f1 - f0) * (len(c) + 2) / total
+        out.append({"f0": int(round(t)), "f1": int(round(t + d)), "text": c.rstrip(",;:.")})
+        t += d
+    return out
+
+
 def overlay_data(project, edl):
     """Everything news.html needs: the station, when each lower third shows, the ticker, the length."""
     import csv
@@ -587,10 +705,25 @@ def overlay_data(project, edl):
         thirds.append(dict(item, f0=f0 + round(0.4 * fps), f1=min(f1, f0 + round(float(lt.get("seconds", 6)) * fps))))
     total = sum(int(x) for x in [r["frames"] for r in rows])
     start = sum(int(r["frames"]) for r in rows if (shots.get(r["shot"], {}).get("news") or {}).get("open"))
+    caps = []
+    if script.get("captions", vertical(script)):   # sound-off captions: on for vertical episodes (Dec 16)
+        cut = {c["id"]: c for c in (project.load("cut.json") or {}).get("shots", [])}
+        for r in rows:
+            s = shots.get(r["shot"], {})
+            say = " ".join(t for k, t in (s.get("news") or {}).get("parts", []) if k == "say")
+            if not say:
+                continue
+            f0 = sum(int(x) * m for x, m in zip(r["record_in"].split(":"), (3600 * fps, 60 * fps, fps, 1)))
+            c = cut.get(r["shot"], {})
+            a, b = (c.get("speech") or [0.0, None])
+            b = b if b else int(r["frames"]) / fps - 0.3
+            a = max(0.0, a - float(c.get("in", 0.0)))
+            b = min(int(r["frames"]) / fps, b - float(c.get("in", 0.0)))
+            caps += caption_chunks(say, f0 + round(a * fps), f0 + round(b * fps))
     st = script.get("station", {})
     return {"width": project.cfg["final_size"][0], "height": project.cfg["final_size"][1], "fps": fps, "frames": total,
             "station": {"call": st.get("call", "NEWS"), "channel": st.get("channel", ""), "label": st.get("label", "NEWS"),
                         "tagline": st.get("tagline", "")},
             "thirds": thirds, "ticker": script.get("ticker") or [], "clock": bool(script.get("clock", True)),
             "clock_start": _clock(script.get("clock_time")), "ticker_label": script.get("ticker_label") or "HEADLINES",
-            "live": script.get("live", True), "start_frame": start}
+            "live": script.get("live", True), "start_frame": start, "captions": caps}

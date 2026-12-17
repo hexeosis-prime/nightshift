@@ -93,29 +93,40 @@ function logo(t, cx, cy, R) {
 }
 
 window.renderAt = function (f) {
-  const t = f / D.fps, T = D.frames / D.fps;
+  // the design is 5 s long; a shorter open (2.5 s for vertical) plays the same animation faster
+  const T = D.design_seconds || D.frames / D.fps, t = (f / D.fps) * T / (D.frames / D.fps);
+  const P = H > W;                                                   // portrait: logo above, call letters centered under it
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   background(t);
   const out = easeIn(seg(t, T - 0.7, T - 0.15));                     // the rush toward the camera
   ctx.save(); ctx.translate(W / 2, H / 2); const z = 1 + out * 5; ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
-  const R = 150, cx = W / 2 - 300 * easeOut(seg(t, 1.8, 2.5)), cy = H / 2 - 20;
+  const R = P ? 170 : 150, cx = P ? W / 2 : W / 2 - 300 * easeOut(seg(t, 1.8, 2.5)), cy = P ? H * 0.40 - 160 * easeOut(seg(t, 1.8, 2.5)) : H / 2 - 20;
   logo(t, cx, cy, R);
   const ti = easeOut(seg(t, 2.0, 2.7));                              // call letters and NEWS on a rainbow rule
   if (ti > 0) {
-    ctx.save(); ctx.globalAlpha = ti; const x = cx + R + 50 - (1 - ti) * 60;
-    text(D.station.call || "NEWS", x, cy + 30, "700 190px BC", "#ffffff", "left", 4);
-    ctx.fillStyle = rainbow(x, 0, x + 620, 0); ctx.fillRect(x, cy + 58, 620 * easeOut(seg(t, 2.2, 2.9)), 8);
-    text((D.station.label || "NEWS").toUpperCase(), x + 4, cy + 130, "500 64px BC", "rgba(255,255,255,0.9)", "left", 26);
+    ctx.save(); ctx.globalAlpha = ti;
+    if (P) {
+      const y = cy + R + 210 + (1 - ti) * 50, rw = 640;
+      text(D.station.call || "NEWS", W / 2, y, "700 200px BC", "#ffffff", "center", 4);
+      ctx.fillStyle = rainbow(W / 2 - rw / 2, 0, W / 2 + rw / 2, 0); ctx.fillRect(W / 2 - rw / 2, y + 30, rw * easeOut(seg(t, 2.2, 2.9)), 8);
+      text((D.station.label || "NEWS").toUpperCase(), W / 2 + 13, y + 110, "500 70px BC", "rgba(255,255,255,0.9)", "center", 26);
+    } else {
+      const x = cx + R + 50 - (1 - ti) * 60;
+      text(D.station.call || "NEWS", x, cy + 30, "700 190px BC", "#ffffff", "left", 4);
+      ctx.fillStyle = rainbow(x, 0, x + 620, 0); ctx.fillRect(x, cy + 58, 620 * easeOut(seg(t, 2.2, 2.9)), 8);
+      text((D.station.label || "NEWS").toUpperCase(), x + 4, cy + 130, "500 64px BC", "rgba(255,255,255,0.9)", "left", 26);
+    }
     ctx.restore();
   }
   const tg = seg(t, 2.8, 3.8);                                       // the tagline types in
+  const ty = P ? H * 0.70 : H - 170;
   if (tg > 0 && D.station.tagline) {
     const s = D.station.tagline.toUpperCase(), n = Math.round(s.length * tg);
-    text(s.slice(0, n), W / 2, H - 170, "700 46px BC", "rgba(255,255,255,0.92)", "center", 8);
+    text(s.slice(0, n), W / 2, ty, `700 ${P ? 50 : 46}px BC`, "rgba(255,255,255,0.92)", "center", 8);
   }
-  if (D.date) text(D.date.toUpperCase(), W / 2, H - 110, "500 34px BC", `rgba(160,200,255,${0.8 * seg(t, 3.2, 3.8)})`, "center", 6);
+  if (D.date) text(D.date.toUpperCase(), W / 2, ty + 60, "500 34px BC", `rgba(160,200,255,${0.8 * seg(t, 3.2, 3.8)})`, "center", 6);
   ctx.restore();
-  const flash = Math.max(easeIn(seg(t, T - 0.35, T)), easeOut(1 - seg(t, 0, 0.25)) * 0.0);
+  const flash = easeIn(seg(t, T - 0.35, T));
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash})`; ctx.fillRect(0, 0, W, H); }
   return document.getElementById("c").toDataURL("image/png");
 };

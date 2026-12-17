@@ -215,6 +215,36 @@ def main():
                        if "negative" in v.get("_meta", {}).get("title", ""))
         assert "background music" in neg and "corner logo" in neg, neg[:300]
         print("ok   run: the open + 5 clips cut with their own sound, the news graphics keyed in, the lines reach LTX word for word")
+
+        # vertical (Dec 16): 9:16 crops of the pictures, solo cameras only, a 2.5 s open, sound-off captions, 1080x1920
+        from unittest import mock
+        real_faces = N._faces
+        def faces(img):        # the test pictures have no faces: give the two-shot two, the close-ups one
+            h, w = img.shape[:2]
+            return [(w * 0.25, h * 0.3, 200, 200), (w * 0.7, h * 0.3, 190, 190)]
+        with mock.patch.object(N, "_faces", faces):
+            pv = N.create(os.path.join(comfy, "output", "nightshift", "news-vert"), dict(script, aspect="9:16"),
+                          "http://127.0.0.1:18488", comfy, mode="yolo")
+        assert real_faces is N._faces
+        assert pv.cfg["aspect"] == "9:16" and pv.cfg["final_size"] == [1080, 1920], pv.cfg["final_size"]
+        nv = pv.load("news.json")
+        assert all(len(v.get("who") or []) <= 1 for v in nv["sets"].values()) and {"two_dan", "two_sarah"} <= set(nv["sets"])
+        vshots = pv.shots("shots.json")
+        assert vshots[0]["seconds_plan"] == N.VERTICAL_OPEN_SECONDS
+        import cv2
+        for sh in vshots[1:]:
+            im = cv2.imread(pv.path(sh["first_frame"])); h, w = im.shape[:2]
+            assert os.path.basename(sh["first_frame"]).startswith("v_") and abs(w / h - 9 / 16) < 0.01, (sh["first_frame"], w, h)
+        assert [sh["news"]["set"] for sh in vshots[1:]] == ["wide", "dan_cu", "sarah_cu", "two_sarah", "sarah_cu"], [sh["news"]["set"] for sh in vshots[1:]]
+        st = pipeline.run(Project(pv.root), on_event=lambda m: None)
+        assert st["step"] == "done", st
+        dims = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0",
+                               pv.path("out", "pass01.mp4")], capture_output=True, text=True).stdout.strip()
+        assert dims == "1080,1920", dims
+        dv = pv.load("overlay/news_data.json")
+        assert dv["height"] == 1920 and dv["captions"] and dv["captions"][0]["text"] == "This just in", dv["captions"][:3]
+        assert all(c["f1"] > c["f0"] for c in dv["captions"])
+        print("ok   vertical: 9:16 crops, solo cameras, short open, captions, 1080x1920")
         fsrv.shutdown()
         print("news ok")
     finally:
